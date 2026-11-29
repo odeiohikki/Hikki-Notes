@@ -117,5 +117,6 @@ function sportsSimulator(){
  control('Anular gol do adversário',()=>state==='in'&&a>0,async()=>{a--;await notify('Placar corrigido')});
  control('Encerrar partida',()=>state==='in',async()=>{state='post';await notify('Fim de partida')});
  add(dlg,'Reiniciar simulação',async()=>{if(nativeAlerts())await nativeAlerts().cancel({notifications:[{id:98}]});h=a=0;state='pre';status.textContent='';refresh()});
+ const sports=window.Capacitor?.Plugins?.HikkiSports;if(sports?.testToken)add(dlg,'Obter token de teste Firebase',async()=>{const v=await sports.testToken();const area=document.createElement('textarea');area.readOnly=true;area.value=v.token;area.setAttribute('aria-label','Token privado de teste Firebase');const help=document.createElement('p');help.textContent='Copie apenas para o console Firebase (Enviar mensagem de teste). Não compartilhe este token.';dlg.append(help,area);area.focus();area.select()});
  add(dlg,'Voltar',()=>{dlg.close();settings()});refresh();if(!dlg.open)dlg.showModal();
 }
