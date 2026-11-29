@@ -12,6 +12,12 @@ public class HikkiSportsPlugin extends Plugin {
   private static final String TOPIC="hikki-palmeiras-";
   private String kind(PluginCall call){String k=call.getString("kind","");return java.util.Arrays.asList("start","goals","end").contains(k)?k:null;}
   private android.content.SharedPreferences prefs(){return getContext().getSharedPreferences("hikki_sports",Context.MODE_PRIVATE);}
+  @PluginMethod public void testToken(PluginCall call){
+    FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t->{
+      if(!t.isSuccessful()){call.reject("Não foi possível obter o token Firebase");return;}
+      JSObject result=new JSObject();result.put("token",t.getResult());call.resolve(result);
+    });
+  }
   @PluginMethod public void status(PluginCall call){
     JSObject result=new JSObject();
     for(String k:new String[]{"start","goals","end"})result.put(k,prefs().getBoolean(k,false));
