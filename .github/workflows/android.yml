@@ -26,6 +26,8 @@ jobs:
           java-version: '21'
       - name: Prepare Android project
         working-directory: native
+        env:
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
         run: |
           npm install
           python -m pip install Pillow
@@ -33,6 +35,21 @@ jobs:
           cp ../index.html ../app.js ../style.css ../zip.js ../manifest.json ../sw.js ../icon-192.png ../icon-512.png www/
           npx cap add android
           npx cap sync android
+          if [ -n "$FIREBASE_ANDROID_CONFIG" ]; then
+            printf '%s' "$FIREBASE_ANDROID_CONFIG" > android/app/google-services.json
+            python -c 'import json; d=json.load(open("android/app/google-services.json")); assert d["project_info"]["project_id"]=="hikki-notes"; assert any(c["client_info"]["android_client_info"]["package_name"]=="studio.hikki.notes" for c in d["client"])'
+          else
+            echo "::error::Configure FIREBASE_ANDROID_CONFIG with google-services.json"
+            exit 1
+          fi
+          cat >> android/app/build.gradle <<'GRADLE'
+          dependencies {
+            implementation platform('com.google.firebase:firebase-bom:33.16.0')
+            implementation 'com.google.firebase:firebase-messaging'
+          }
+          GRADLE
+          # Capacitor's generated app Gradle applies google-services when JSON exists.
+          cp HikkiSportsPlugin.java android/app/src/main/java/studio/hikki/notes/
           node --check www/app.js
           node --check www/sw.js
           python - <<'PY'
@@ -54,6 +71,7 @@ jobs:
           public class MainActivity extends BridgeActivity {
             @Override public void onCreate(Bundle state) {
               registerPlugin(BackupPlugin.class);
+              registerPlugin(HikkiSportsPlugin.class);
               super.onCreate(state);
               WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
               View root = findViewById(android.R.id.content);
