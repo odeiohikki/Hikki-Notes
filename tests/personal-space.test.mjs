@@ -230,3 +230,30 @@ test('notification opens the matching game after unlocking protected Reminders',
     assert.equal(await page.evaluate(()=>pendingMatch),null);
   });
 });
+
+test('reload preserves existing protection and preferences and exports the original attachment',async()=>{
+  const keys={hikkiTheme:'midnight',pinAreas:'["1"]',pinMinutes:'10',hikkiTeamAuto:'1',hikkiTeamLead:'15',reminderAlerts:'1'};
+  await openApp(async page=>{
+    const originalPin=await page.evaluate(async()=>{
+      const value=await hash('1234');
+      localStorage.setItem('pin',value);
+      return value;
+    });
+    await page.reload();
+    await page.locator('#nav').getByRole('button',{name:'Notas',exact:true}).click();
+    await page.getByRole('heading',{name:'Área protegida'}).waitFor();
+    assert.deepEqual(await page.evaluate(keys=>Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)])),Object.keys(keys)),keys);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pin')),originalPin);
+    await page.evaluate(()=>{backup()});
+    const popup=page.locator('dialog[open]');
+    await popup.getByPlaceholder('Digite seu PIN').fill('1234');
+    const downloaded=page.waitForEvent('download');
+    await popup.getByRole('button',{name:'Desbloquear'}).click();
+    const file=await downloaded;
+    assert.match(file.suggestedFilename(),/^hikki-backup-.*\.zip$/);
+    const bytes=[...await readFile(await file.path())];
+    const result=await page.evaluate(async raw=>JSON.parse(await unpackBackup(new Blob([Uint8Array.from(raw)]))),bytes);
+    assert.equal(result.version,1);
+    assert.deepEqual(result.items[0].attachments,[{name:'foto.png',type:'image/png',data:'Zml4dHVyZQ=='}]);
+  },{preferences:keys,seed:[{id:'attachment',type:'note',title:'Anotação preservada',image:true}]});
+});
