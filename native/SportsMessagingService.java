@@ -1,11 +1,13 @@
 package studio.hikki.notes;
 
+import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.content.pm.PackageManager;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import com.google.firebase.messaging.FirebaseMessagingService;
@@ -31,6 +33,7 @@ public class SportsMessagingService extends FirebaseMessagingService {
 
     RemoteMessage.Notification notification = message.getNotification();
     if (notification == null || !NotificationManagerCompat.from(this).areNotificationsEnabled()) return;
+    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
     if (kind != null && !HikkiSportsPlugin.enabled(prefs, kind)) return;
     if (event != null && event.equals(prefs.getString("lastDisplayedEvent", ""))) return;
     ensureChannel(this);
