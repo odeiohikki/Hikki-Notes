@@ -195,3 +195,17 @@ test('offline shell and sports cache show stale data and recover from blocked ES
     await page.getByText('Dados ao vivo desatualizados').waitFor();
   });
 });
+
+test('monthly reminders complete once and maintain their anchor after a short month',async()=>{
+  await openApp(async page=>{
+    const output=await page.evaluate(async()=>{
+      const reminder=get('monthly');
+      await Promise.all([complete(reminder),complete(reminder)]);
+      const first=get(reminder.nextOccurrence||get('monthly').nextOccurrence);
+      await complete(first);
+      const next=get(get(first.id).nextOccurrence);
+      return {first:first.date,next:next.date,anchor:next.monthlyDay,count:rows.length};
+    });
+    assert.deepEqual(output,{first:'2099-02-28',next:'2099-03-31',anchor:31,count:3});
+  },{seed:[{id:'monthly',type:'reminder',title:'Mensal',date:'2099-01-31',time:'08:00',repeat:'monthly'}]});
+});

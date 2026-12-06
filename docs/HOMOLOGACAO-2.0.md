@@ -12,7 +12,7 @@ Candidata 2.0.0-rc.1. A estrutura das cinco abas e os temas Forest e Midnight v�
 
 ## Incidente de 06/12/2026
 
-O serviço publicado respondeu com versão 3, KV ativo e validação FCM verdadeira. A resposta pública dessa versão não registrava observação da partida, aceitação da mensagem nem recebimento no aparelho. Logs históricos do Worker, Console Firebase e Galaxy A05 não estavam acessíveis. A causa específica de Palmeiras × Grêmio segue em aberto. O código R63 permitia janelas sem observação quando a partida não aparecia no resultado do calendário ESPN e distinguia apenas alguns tipos de transição. A versão 4 cobre essas lacunas e identifica observação, tentativa e aceitação FCM. A permissão de alarmes exatos afeta o fluxo local.
+O serviço publicado respondeu com versão 3, KV ativo e validação FCM verdadeira. A resposta pública dessa versão não registrava observação da partida, aceitação da mensagem nem recebimento no aparelho. Logs históricos do Worker, Console Firebase e Galaxy A05 não estavam acessíveis. A causa específica de Palmeiras × Grêmio segue em aberto. Na consulta direta desta tarefa, o placar ESPN de bra.1 para 06/12/2026 retornou zero eventos e o cadastro do Palmeiras respondeu. Essa consulta ocorreu depois do horário relatado e tem escopo diferente do calendário usado pelo Worker. O código R63 permitia janelas sem observação quando a partida não aparecia no resultado do calendário ESPN e distinguia apenas alguns tipos de transição. A versão 4 cobre essas lacunas e identifica observação, tentativa e aceitação FCM. A permissão de alarmes exatos afeta o fluxo local.
 
 ## Galaxy A05
 
