@@ -167,7 +167,7 @@ public class BackupPlugin extends Plugin {
 }
 """)
 # Use the existing Hikki Notes artwork for the launcher.
-from PIL import Image
+from PIL import Image, ImageDraw
 source = Image.open('www/icon-512.png').convert('RGBA')
 res = Path('android/app/src/main/res')
 (res / 'drawable').mkdir(exist_ok=True)
@@ -190,9 +190,21 @@ for folder in res.glob('mipmap-*'):
                 icon = Image.new('RGBA', size)
                 scaled = source.resize(tuple(round(n * .68) for n in size), Image.Resampling.LANCZOS)
                 icon.paste(scaled, tuple((n-m)//2 for n,m in zip(size,scaled.size)))
+            if name == 'ic_launcher_round.png':
+                mask = Image.new('L', size)
+                ImageDraw.Draw(mask).ellipse((0, 0, size[0] - 1, size[1] - 1), fill=255)
+                icon.putalpha(mask)
             icon.save(target)
 (res / 'values' / 'hikki_icon.xml').write_text('<resources><color name="hikki_icon_background">#28563D</color></resources>')
+# LocalNotifications resolves these drawables by name at runtime.
+(res / 'raw').mkdir(exist_ok=True)
+(res / 'raw' / 'hikki_notification_icons.xml').write_text(
+    '<resources xmlns:tools="http://schemas.android.com/tools" '
+    'tools:keep="@drawable/ic_stat_general,@drawable/ic_stat_reminder,@drawable/ic_stat_study,'
+    '@drawable/ic_stat_diary,@drawable/ic_stat_sports" />'
+)
 for target in res.glob('mipmap-anydpi*/ic_launcher*.xml'):
     t = target.read_text()
     t = re.sub(r'android:drawable="@[^"]*ic_launcher_background"', 'android:drawable="@color/hikki_icon_background"', t)
+    t = t.replace('</adaptive-icon>', '    <monochrome android:drawable="@drawable/ic_stat_general" />\n</adaptive-icon>')
     target.write_text(t)

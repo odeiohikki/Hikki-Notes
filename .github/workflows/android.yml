@@ -1,6 +1,11 @@
 name: Android APK
 on:
   workflow_dispatch:
+    inputs:
+      delivery_recipient:
+        description: Public age recipient for encrypted candidate delivery
+        type: string
+        required: false
   push:
     branches: [main]
     paths:
@@ -14,6 +19,8 @@ on:
       - 'sports-config.json'
       - 'icon-*.png'
       - '.github/workflows/android.yml'
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -54,7 +61,7 @@ jobs:
           node --check www/app.js
           node --check www/sw.js
           python prepare_android.py
-      - name: Configure optional permanent signing
+      - name: Configure permanent signing
         env:
           HIKKI_KEYSTORE_BASE64: ${{ secrets.HIKKI_KEYSTORE_BASE64 }}
           HIKKI_KEYSTORE_PASSWORD: ${{ secrets.HIKKI_KEYSTORE_PASSWORD }}
@@ -114,3 +121,20 @@ jobs:
           path: |
             native/android/app/build/outputs/apk/debug/app-debug.apk
             native/android/app/build/outputs/apk/debug/app-debug.apk.sha256
+      - name: Encrypt candidate for private delivery
+        if: github.event_name == 'workflow_dispatch' && inputs.delivery_recipient != ''
+        env:
+          DELIVERY_RECIPIENT: ${{ inputs.delivery_recipient }}
+        run: |
+          [[ "$DELIVERY_RECIPIENT" =~ ^age1[02-9ac-hj-np-z]{58}$ ]]
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          apk_dir=native/android/app/build/outputs/apk/debug
+          tar -C "$apk_dir" -cf - app-debug.apk app-debug.apk.sha256 | age -r "$DELIVERY_RECIPIENT" -o Hikki-Notes-2.0.0-rc.1.tar.age
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.delivery_recipient != ''
+        with:
+          name: Hikki-Notes-2.0.0-rc.1-encrypted
+          path: Hikki-Notes-2.0.0-rc.1.tar.age
+          retention-days: 3
+          if-no-files-found: error
