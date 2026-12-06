@@ -84,3 +84,12 @@ label:has(input[name="done"]){display:flex;align-items:center;justify-content:sp
 .team-crest{width:48px;height:48px;display:grid;place-items:center;font-size:25px;position:relative}.team-crest img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--card,#193035)}.team-filters{margin:12px 0;gap:8px}.team-filters button{flex:1}.team-match>strong{display:block;margin-top:10px;font-size:1.2rem}.team-versus>div{min-width:0;text-align:center}.team-heading{width:100%}
 
 .team-details{margin-top:12px;border-top:1px solid #ffffff18;padding-top:10px;font-size:.9rem}.team-details summary{cursor:pointer;color:inherit}.team-details p{margin:8px 0;white-space:normal}.team-crest img{background:transparent}
+
+/* Personal Space */
+.diary-tags{display:flex;flex-wrap:wrap;gap:.5rem 1rem;border:1px solid currentColor;border-radius:12px;padding:.5rem .75rem}
+.diary-tags label{display:flex;align-items:center;gap:.4rem;margin:0}
+.diary-tags input{width:auto}
+.study-topic-menu{position:relative;flex:none}
+.study-topic-menu[open]{max-width:none;z-index:3}
+.study-topic-actions{position:absolute;inset-inline-end:0;top:100%;width:min(15rem,72vw);padding:.5rem;border-radius:12px;background:var(--card);box-shadow:0 6px 18px #0005}
+.notes-title,.study-topic-title{overflow-wrap:anywhere}
