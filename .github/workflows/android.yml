@@ -112,7 +112,8 @@ jobs:
           [[ "$package" == "package: name='studio.hikki.notes' versionCode='64' "* ]]
           certificate=$("$tools_dir/apksigner" verify --print-certs "$apk")
           printf '%s\n' "$certificate"
-          grep -Fxq "Signer #1 certificate SHA-256 digest: $expected_cert" <<< "$certificate"
+          actual_cert=$(sed -nE 's/^.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' <<< "$certificate" | sort -u)
+          test "$actual_cert" = "$expected_cert"
           sha256sum "$apk" | tee "$apk.sha256"
       - uses: actions/upload-artifact@v4
         if: github.event.repository.private
