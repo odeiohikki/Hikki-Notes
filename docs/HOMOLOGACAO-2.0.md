@@ -25,7 +25,7 @@ A candidata consulta o placar diário tanto no aplicativo quanto na descoberta d
 ## Validação automatizada
 
 - Cinco testes do Worker passaram, cobrindo parser ESPN, transições, payload Android, falha e repetição do envio, deduplicação e retorno após interrupção e descoberta pelo placar diário em um disparo simulado de Cron.
-- Seis testes em Chromium passaram, cobrindo dados representativos R63, diário e capa, PIN e busca, backup ZIP, ICS, modo desenvolvedor, temas, permissões e alarmes simulados, recorrência e abertura de partida pelo toque simulado.
+- Sete testes em Chromium passaram, cobrindo dados representativos R63, diário e capa, PIN e busca, backup ZIP, ICS, modo desenvolvedor, temas, permissões e alarmes simulados, recorrência, abertura de partida pelo toque simulado e exportação após recarga com PIN e preferências preservados.
 - Forest e Midnight foram inspecionados em viewport de 360 px. A geração limpa da árvore Capacitor, os recursos de ícones com aapt2 e as tarefas Gradle compileDebugJavaWithJavac e lintDebug foram verificadas localmente. O lint mantém avisos de dependências e recursos do template. A exceção é específica ao alarme exato concedido pelo usuário em Ajustes. A compilação local não usou a configuração Firebase de produção nem o keystore original.
 
 ## Revisão do lint e entrega privada
