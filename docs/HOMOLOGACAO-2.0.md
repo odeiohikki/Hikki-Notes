@@ -14,6 +14,12 @@ Candidata 2.0.0-rc.1. A estrutura das cinco abas e os temas Forest e Midnight v�
 
 O serviço publicado respondeu com versão 3, KV ativo e validação FCM verdadeira. A resposta pública dessa versão não registrava observação da partida, aceitação da mensagem nem recebimento no aparelho. Logs históricos do Worker, Console Firebase e Galaxy A05 não estavam acessíveis. A causa específica de Palmeiras × Grêmio segue em aberto. Na consulta direta desta tarefa, o placar ESPN de bra.1 para 06/12/2026 retornou zero eventos e o cadastro do Palmeiras respondeu. Essa consulta ocorreu depois do horário relatado e tem escopo diferente do calendário usado pelo Worker. O código R63 permitia janelas sem observação quando a partida não aparecia no resultado do calendário ESPN e distinguia apenas alguns tipos de transição. A versão 4 cobre essas lacunas e identifica observação, tentativa e aceitação FCM. A permissão de alarmes exatos afeta o fluxo local.
 
+## Validação automatizada
+
+- Quatro testes do Worker passaram, cobrindo parser ESPN, transições, payload Android, falha e repetição do envio, deduplicação e retorno após interrupção.
+- Seis testes em Chromium passaram, cobrindo dados representativos R63, diário e capa, PIN e busca, backup ZIP, ICS, modo desenvolvedor, temas, permissões e alarmes simulados, recorrência e abertura de partida pelo toque simulado.
+- Forest e Midnight foram inspecionados em viewport de 360 px. A geração limpa da árvore Capacitor, os recursos de ícones com aapt2 e a compilação Java Android foram verificados localmente. A compilação local não usou a configuração Firebase de produção nem o keystore original.
+
 ## Galaxy A05
 
 1. Exporte um ZIP e confirme a leitura. Compare o package ID e o certificado do APK novo com a instalação atual e atualize por cima. Confira notas, diário, anexos, lembretes, matérias, flashcards, lixeira, preferências e PIN.
