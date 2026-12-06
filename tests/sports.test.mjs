@@ -98,3 +98,28 @@ test('cron seeds from fixture, tolerates missing results, retries and suppresses
   assert.equal(sent.length,2);
   assert.equal(state.get('match:7').h,2);
 });
+
+test('scheduled Worker discovers an ESPN match omitted by the fixture feed',async()=>{
+  const now=Date.now();
+  const date=new Date(now+120000).toISOString();
+  const data=new Map([['plan',{at:now-7200000,id:'1',games:[]}]]);
+  const kv={get:async key=>data.get(key),put:async(key,value)=>data.set(key,JSON.parse(value))};
+  const requests=[];
+  const mock=worker(async(url,options)=>{
+    if(url.includes('fcm.googleapis')){
+      requests.push(JSON.parse(options.body));
+      return Response.json({});
+    }
+    return Response.json({events:url.includes('/scoreboard')?[fixture(date)]:[]});
+  });
+  const pending=[];
+  await mock.worker.scheduled({}, {SPORTS_STATE:kv},{waitUntil:promise=>pending.push(promise)});
+  await Promise.all(pending);
+  assert.equal(data.get('plan').games[0].id,'7');
+  assert.equal(data.get('match:7').state,'pre');
+  assert.equal(data.get('monitor').active,1);
+  assert.equal(data.get('monitor').lastAccepted,null);
+  assert.deepEqual(requests.map(request=>request.validate_only),[true]);
+  const health=await mock.worker.fetch(new Request('https://example.test/health'),{SPORTS_STATE:kv});
+  assert.equal((await health.json()).firebase,true);
+});

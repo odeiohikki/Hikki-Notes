@@ -95,15 +95,25 @@ async function run(env,now=Date.now()){
       id=list.sports?.flatMap(s=>s.leagues||[]).flatMap(l=>l.teams||[]).find(x=>/palmeiras/i.test(x.team?.displayName||''))?.team?.id;
       if(!id)throw Error('Team unavailable');
     }
-    try{
-      const fixtures=await json(BASE+'all/teams/'+encodeURIComponent(id)+'/schedule?fixture=true&lang=pt&region=br');
-      if(!Array.isArray(fixtures.events))throw Error('Schedule unavailable');
+    // The team fixture feed can omit a match that appears in the daily scoreboard.
+    const dates=[...new Set([now-5*3600000,now,now+600000].map(time=>
+      new Date(time).toISOString().slice(0,10).replaceAll('-','')))];
+    const feeds=await Promise.allSettled([
+      json(BASE+'all/teams/'+encodeURIComponent(id)+'/schedule?fixture=true&lang=pt&region=br'),
+      ...dates.map(day=>json(BASE+'all/scoreboard?dates='+day+'&limit=200&lang=pt&region=br'))
+    ]);
+    const available=feeds.filter(feed=>feed.status==='fulfilled'&&Array.isArray(feed.value.events));
+    if(!available.length&&!plan?.games?.length)throw Error('Schedule unavailable');
+    if(available.length){
       const keep=(plan?.games||[]).filter(g=>now>=Date.parse(g.date)-600000&&now<Date.parse(g.date)+5*3600000);
-      const next={id,at:now,games:[...new Map([...keep,...parse(fixtures.events,id)].map(g=>[g.id,g])).values()]};
+      const combined=new Map(keep.map(game=>[game.id,game]));
+      for(const feed of available)for(const game of parse(feed.value.events,id)){
+        const previous=combined.get(game.id);
+        if(!game.completed||!previous||previous.completed)combined.set(game.id,game);
+      }
+      const next={id,at:now,games:[...combined.values()]};
       await kv.put('plan',JSON.stringify(next));
       plan=next;
-    }catch(error){
-      if(!plan?.games?.length)throw error;
     }
   }
 
