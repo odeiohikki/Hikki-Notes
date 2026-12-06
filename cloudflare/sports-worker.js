@@ -1,11 +1,210 @@
 const BASE='https://site.api.espn.com/apis/site/v2/sports/soccer/';
-function change(o,g){if(!o||/POSTPONED|CANCELED|CANCELLED|ABANDONED/i.test(g.status||''))return null;const score=g.home+' '+g.h+' × '+g.a+' '+g.away;if(g.completed&&!o.completed&&g.h!=null&&g.a!=null)return ['Fim de partida',score];if(g.state==='in'&&o.state==='pre')return ['Começou a partida',g.h==null||g.a==null?g.home+' × '+g.away:score];if(g.state==='in'&&o.state==='in'&&[g.h,g.a,o.h,o.a].every(Number.isFinite)&&(g.h!==o.h||g.a!==o.a))return [g.h<o.h||g.a<o.a?'Placar corrigido':'Gol!',score];return null}
-function transitionKey(o,g){return JSON.stringify([o.state,o.h,o.a,g.state,g.h,g.a,g.completed])}
-function parse(events,id){return events.flatMap(e=>{const c=e.competitions?.[0],h=c?.competitors?.find(x=>x.homeAway==='home'),a=c?.competitors?.find(x=>x.homeAway==='away');if(!h||!a||![h,a].some(x=>String(x.team?.id)===String(id))||!e.id||!Number.isFinite(Date.parse(e.date)))return [];const t=c.status?.type||e.status?.type||{};const score=x=>{const v=x.score?.value??x.score?.displayValue??x.score;return v==null||v===''||!Number.isFinite(Number(v))?null:Number(v)};return [{id:String(e.id),date:e.date,home:h.team.displayName||h.team.name,away:a.team.displayName||a.team.name,h:score(h),a:score(a),state:t.state,completed:t.completed===true,status:t.name||''}]})}
-async function json(url,opts){const r=await fetch(url,opts);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+const FCM='https://fcm.googleapis.com/v1/projects/hikki-notes/messages:send';
+const FRESH_MS=5*60_000;
+const OFF=/POSTPONED|CANCELED|CANCELLED|ABANDONED|SUSPENDED/i;
+
+function period(game){
+  if(/HALF_TIME|HALFTIME/i.test(game.status))return 'interval';
+  if(Number(game.period)>=2||/SECOND_HALF/i.test(game.status))return 'second';
+  return game.state;
+}
+
+function change(old,game){
+  if(!old||OFF.test(game.status)||OFF.test(old.status)||old.completed)return null;
+  if(old.date&&game.date&&old.date!==game.date&&old.state==='pre'&&game.state==='in')return null;
+  const scores=[game.h,game.a].every(Number.isFinite);
+  const score=scores?game.home+' '+game.h+' × '+game.a+' '+game.away:game.home+' × '+game.away;
+  if(game.completed&&scores){
+    const difference=(game.h-game.a)*(game.teamHome?1:-1);
+    return [difference>0?'Fim de jogo — vitória do Verdão!':difference===0?'Fim de jogo — empate':'Fim de jogo — derrota do Verdão',score,'end'];
+  }
+  if(game.state!=='in')return null;
+  const from=period(old),to=period(game);
+  if(old.state==='pre'&&to==='in')return ['Começou o jogo!',score,'start'];
+  if(old.state!=='in')return null;
+  if(to==='interval'&&from==='in')return ['Intervalo de jogo',score,'interval'];
+  if(to==='second'&&from==='interval')return ['Começou o segundo tempo!',score,'second'];
+  if(scores&&[old.h,old.a].every(Number.isFinite)&&(game.h!==old.h||game.a!==old.a)){
+    if(game.h<old.h||game.a<old.a)return ['Placar corrigido',score,'correction'];
+    if(game.h-old.h+game.a-old.a!==1)return null;
+    const own=game.teamHome?game.h>old.h:game.a>old.a;
+    return [own?'GOOOOL DO VERDÃO!':'Gol do adversário',score,own?'goals':'opponent'];
+  }
+  return null;
+}
+
+function transitionKey(old,game){
+  return JSON.stringify([period(old),old.h,old.a,period(game),game.h,game.a,game.completed]);
+}
+
+function parse(events,id){
+  return events.flatMap(e=>{
+    const c=e.competitions?.[0];
+    const h=c?.competitors?.find(x=>x.homeAway==='home');
+    const a=c?.competitors?.find(x=>x.homeAway==='away');
+    if(!h?.team||!a?.team||![h,a].some(x=>String(x.team.id)===String(id))||!e.id||!Number.isFinite(Date.parse(e.date)))return [];
+    const status=c.status||e.status||{},t=status.type||{};
+    const score=x=>{
+      const v=x.score?.value??x.score?.displayValue??x.score;
+      return v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
+    };
+    return [{
+      id:String(e.id),date:e.date,home:h.team.displayName||h.team.name,away:a.team.displayName||a.team.name,
+      h:score(h),a:score(a),teamHome:String(h.team.id)===String(id),period:status.period??null,
+      state:t.state,completed:t.completed===true,status:t.name||'',clock:gameMinutes(status)
+    }];
+  });
+}
+
+function gameMinutes(status){
+  const match=/^(\d+)(?:\+(\d+))?/.exec(status.displayClock||'');
+  return match?Number(match[1])+Number(match[2]||0):null;
+}
+
+function shouldObserve(old,game){
+  if(!old||OFF.test(game.status)||OFF.test(old.status))return true;
+  if(old.completed&&!game.completed||old.state==='in'&&game.state==='pre')return false;
+  if(old.state==='in'&&game.state==='in'){
+    if(period(old)==='second'&&period(game)==='interval')return false;
+    if(period(old)===period(game)&&Number.isFinite(old.clock)&&Number.isFinite(game.clock)&&game.clock+2<old.clock)return false;
+  }
+  return true;
+}
+
+function payload(game,event,message){
+  const [title,body,kind]=message;
+  return {message:{
+    topic:'hikki-palmeiras-'+kind,
+    data:{matchId:game.id,kind,eventId:event},
+    notification:{title,body},
+    android:{priority:'high',ttl:'300s',notification:{channel_id:'hikki_sports',icon:'ic_stat_sports',tag:event}}
+  }};
+}
+
+async function json(url,opts){const r=await fetch(url,{signal:AbortSignal.timeout(12_000),...opts});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 function b64(v){return btoa(String.fromCharCode(...v)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}
 async function token(env){const a=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);if(a.project_id!=='hikki-notes')throw Error('Wrong project');const enc=new TextEncoder(),now=Math.floor(Date.now()/1000);const input=b64(enc.encode(JSON.stringify({alg:'RS256',typ:'JWT'})))+'.'+b64(enc.encode(JSON.stringify({iss:a.client_email,scope:'https://www.googleapis.com/auth/firebase.messaging',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600})));const key=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(a.private_key.replace(/-----[^-]+-----|\s/g,'')),c=>c.charCodeAt(0)),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,enc.encode(input));return (await json('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:input+'.'+b64(new Uint8Array(sig))})})).access_token}
-async function run(env){const kv=env.SPORTS_STATE,now=Date.now();let plan=await kv.get('plan','json');if(!plan||now-plan.at>3600000){let id=plan?.id;if(!id){const l=await json(BASE+'bra.1/teams?limit=100&lang=pt&region=br');id=l.sports?.flatMap(s=>s.leagues||[]).flatMap(l=>l.teams||[]).find(x=>/palmeiras/i.test(x.team?.displayName||''))?.team?.id;if(!id)throw Error('Team unavailable')}const d=await json(BASE+'all/teams/'+encodeURIComponent(id)+'/schedule?fixture=true&lang=pt&region=br');if(!Array.isArray(d.events))throw Error('Schedule unavailable');const games=parse(d.events,id);const keep=(plan?.games||[]).filter(g=>now>=Date.parse(g.date)-600000&&now<Date.parse(g.date)+5*3600000);plan={id,at:now,games:[...new Map([...keep,...games].map(g=>[g.id,g])).values()]};await kv.put('plan',JSON.stringify(plan))}
-const active=plan.games.filter(g=>!g.completed&&now>=Date.parse(g.date)-600000&&now<Date.parse(g.date)+5*3600000);if(!active.length)return;const d=await json(BASE+'all/teams/'+encodeURIComponent(plan.id)+'/schedule?lang=pt&region=br');if(!Array.isArray(d.events))throw Error('Results unavailable');let access;for(const g of parse(d.events,plan.id).filter(g=>active.some(x=>x.id===g.id))){const k='match:'+g.id,old=await kv.get(k,'json');const msg=change(old,g);const eventKey=msg?transitionKey(old,g):null;if(msg&&old.lastEvent!==eventKey){access??=await token(env);await json('https://fcm.googleapis.com/v1/projects/hikki-notes/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({message:{topic:'hikki-palmeiras-'+(msg[0]==='Começou a partida'?'start':msg[0]==='Fim de partida'?'end':'goals'),notification:{title:msg[0],body:msg[1]},android:{priority:'high',ttl:'300s',notification:{tag:g.id+'-'+g.state+'-'+g.h+'-'+g.a,image:'https://a.espncdn.com/i/teamlogos/soccer/500/'+encodeURIComponent(plan.id)+'.png'}}}})});g.lastEvent=eventKey}else if(old?.lastEvent)g.lastEvent=old.lastEvent;if(JSON.stringify(old)!==JSON.stringify(g))await kv.put(k,JSON.stringify(g),{expirationTtl:604800})}}
-async function diagnostic(env){const access=await token(env);await json('https://fcm.googleapis.com/v1/projects/hikki-notes/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({validate_only:true,message:{topic:'hikki-palmeiras',notification:{title:'Hikki Notes',body:'Validação de configuração'}}})});return true}
-export default {async fetch(request,env){const path=new URL(request.url).pathname;if(path==='/health'){try{const health=await env.SPORTS_STATE.get('health','json');return Response.json({service:'Hikki Notes Sports',version:3,kv:true,firebase:health?.firebase??null,checkedAt:health?.at??null},{headers:{'Cache-Control':'no-store','Access-Control-Allow-Origin':'*'}})}catch{return Response.json({service:'Hikki Notes Sports',version:3,ready:false},{status:503,headers:{'Cache-Control':'no-store','Access-Control-Allow-Origin':'*'}})}}return Response.json({service:'Hikki Notes Sports',version:3})},async scheduled(event,env,ctx){ctx.waitUntil((async()=>{const health=await env.SPORTS_STATE.get('health','json');if(!health||Date.now()-health.at>86400000){let firebase=false;try{firebase=await diagnostic(env)}catch{}await env.SPORTS_STATE.put('health',JSON.stringify({firebase,at:Date.now()}))}await run(env)})().catch(e=>console.error('Sports monitor failed:',e.message)))}};
+
+async function run(env,now=Date.now()){
+  const kv=env.SPORTS_STATE;
+  let plan=await kv.get('plan','json');
+  if(!plan||now-plan.at>3600000){
+    let id=plan?.id;
+    if(!id){
+      const list=await json(BASE+'bra.1/teams?limit=100&lang=pt&region=br');
+      id=list.sports?.flatMap(s=>s.leagues||[]).flatMap(l=>l.teams||[]).find(x=>/palmeiras/i.test(x.team?.displayName||''))?.team?.id;
+      if(!id)throw Error('Team unavailable');
+    }
+    try{
+      const fixtures=await json(BASE+'all/teams/'+encodeURIComponent(id)+'/schedule?fixture=true&lang=pt&region=br');
+      if(!Array.isArray(fixtures.events))throw Error('Schedule unavailable');
+      const keep=(plan?.games||[]).filter(g=>now>=Date.parse(g.date)-600000&&now<Date.parse(g.date)+5*3600000);
+      const next={id,at:now,games:[...new Map([...keep,...parse(fixtures.events,id)].map(g=>[g.id,g])).values()]};
+      await kv.put('plan',JSON.stringify(next));
+      plan=next;
+    }catch(error){
+      if(!plan?.games?.length)throw error;
+    }
+  }
+
+  const active=new Map(plan.games.filter(g=>!g.completed&&now>=Date.parse(g.date)-600000&&now<Date.parse(g.date)+5*3600000).map(g=>[g.id,g]));
+  if(!active.size)return {active:0};
+  const ids=new Set(active.keys());
+  const base=BASE+'all/teams/'+encodeURIComponent(plan.id)+'/schedule?lang=pt&region=br';
+  let games=[];
+  let resultsError;
+  try{
+    const results=await json(base);
+    if(!Array.isArray(results.events))throw Error('Results unavailable');
+    games=parse(results.events,plan.id);
+  }catch(error){resultsError=error.message}
+  const resolved=new Map(games.filter(g=>ids.has(g.id)).map(g=>[g.id,g]));
+  // The team schedule may temporarily omit a live fixture. Its ESPN event summary uses the same event ID.
+  await Promise.all([...active].map(async ([id,fixture])=>{
+    if(resolved.has(id)&&resolved.get(id).state!=='pre')return;
+    if(now<Date.parse(fixture.date))return;
+    try{
+      const data=await json(BASE+'all/summary?event='+encodeURIComponent(id)+'&lang=pt&region=br');
+      const competition=data.header?.competitions?.[0];
+      const [game]=parse(competition?[{...data.header,id,date:competition.date||fixture.date,competitions:[competition]}]:[],plan.id);
+      if(game)resolved.set(id,game);
+    }catch{ /* A failed fallback leaves the previous observation intact. */ }
+  }));
+
+  let access;
+  let detected=null,sent=null;
+  for(const [id,fixture] of active){
+    const game=resolved.get(id);
+    const key='match:'+id;
+    const old=await kv.get(key,'json');
+    if(!game){
+      if(!old&&now<Date.parse(fixture.date))await kv.put(key,JSON.stringify({...fixture,observedAt:now}),{expirationTtl:604800});
+      continue;
+    }
+    if(!shouldObserve(old,game))continue;
+    const fresh=old&&now>=old.observedAt&&now-old.observedAt<=FRESH_MS;
+    const message=fresh?change(old,game):null;
+    const signature=message?transitionKey(old,game):null;
+    // Carry a sequence across corrections so a subsequent valid goal at the same score can be alerted.
+    const sequence=old?.sequence||0;
+    game.sequence=sequence;
+    if(message){
+      const identifier=id+'-'+(sequence+1)+'-'+message[2];
+      detected={matchId:id,kind:message[2],at:now};
+      try{
+        access??=await token(env);
+        await json(FCM,{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(payload(game,identifier,message))});
+        sent={...detected,eventId:identifier};
+      }catch(error){
+        return {active:active.size,observed:resolved.size,detected,sent,error:error.message};
+      }
+      game.sequence++;
+    }
+    game.observedAt=now;
+    if(signature)game.lastEvent=signature;
+    else if(old?.lastEvent)game.lastEvent=old.lastEvent;
+    await kv.put(key,JSON.stringify(game),{expirationTtl:604800});
+  }
+  return {active:active.size,observed:resolved.size,detected,sent,error:resolved.size?null:resultsError};
+}
+
+async function diagnostic(env){
+  const access=await token(env);
+  await json(FCM,{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({validate_only:true,message:{topic:'hikki-palmeiras',notification:{title:'Hikki Notes',body:'Validação de configuração'}}})});
+  return true;
+}
+
+export default {
+  async fetch(request,env){
+    const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
+    const info={service:'Hikki Notes Sports',version:4};
+    if(new URL(request.url).pathname!=='/health')return Response.json(info,{headers});
+    try{
+      const [health,monitor]=await Promise.all([env.SPORTS_STATE.get('health','json'),env.SPORTS_STATE.get('monitor','json')]);
+      return Response.json({...info,kv:true,firebase:health?.firebase??null,checkedAt:health?.at??null,monitor},{headers});
+    }catch{
+      return Response.json({...info,ready:false},{status:503,headers});
+    }
+  },
+  async scheduled(event,env,ctx){
+    ctx.waitUntil((async()=>{
+      const now=Date.now(),kv=env.SPORTS_STATE;
+      const health=await kv.get('health','json');
+      if(!health||now-health.at>86400000){
+        let firebase=false;
+        try{firebase=await diagnostic(env)}catch{}
+        await kv.put('health',JSON.stringify({firebase,at:now}));
+      }
+      const previous=await kv.get('monitor','json');
+      let result;
+      try{result=await run(env,now)}catch(error){result={error:error.message}}
+      if(result.active||result.error||previous?.active||previous?.error||!previous||now-previous.at>900000){
+        await kv.put('monitor',JSON.stringify({
+          at:now,active:result.active??null,observed:result.observed??null,
+          lastDetected:result.detected||previous?.lastDetected||null,lastAccepted:result.sent||previous?.lastAccepted||null,
+          error:result.error&&/^HTTP \d+$/.test(result.error)?result.error:result.error?'Falha na consulta ou envio':null
+        }));
+      }
+    })().catch(e=>console.error('Sports monitor failed:',e.message)));
+  }
+};

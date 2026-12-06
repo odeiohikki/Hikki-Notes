@@ -1,10 +1,13 @@
-name: Sports regression tests
+name: Hikki Notes regression tests
 on:
   push:
     paths:
       - 'cloudflare/**'
+      - 'native/**'
       - 'tests/**'
-      - 'app.js'
+      - '*.js'
+      - '*.html'
+      - '*.css'
       - '.github/workflows/sports-tests.yml'
   workflow_dispatch:
 jobs:
@@ -15,5 +18,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check app.js
-      - run: node tests/sports.test.mjs
+      - run: |
+          node --check app.js
+          node --check zip.js
+          node --check sw.js
+          node --check cloudflare/sports-worker.js
+          node tests/sports.test.mjs
+      - name: Test browser flows
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hikki-tests" playwright-core@1.65.2
+          "$RUNNER_TEMP/hikki-tests/node_modules/.bin/playwright-core" install --with-deps chromium
+          HIKKI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/hikki-tests/node_modules/playwright-core/index.mjs" node tests/personal-space.test.mjs

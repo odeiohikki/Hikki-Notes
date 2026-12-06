@@ -93,3 +93,20 @@ label:has(input[name="done"]){display:flex;align-items:center;justify-content:sp
 .study-topic-menu[open]{max-width:none;z-index:3}
 .study-topic-actions{position:absolute;inset-inline-end:0;top:100%;width:min(15rem,72vw);padding:.5rem;border-radius:12px;background:var(--card);box-shadow:0 6px 18px #0005}
 .notes-title,.study-topic-title{overflow-wrap:anywhere}
+.match-event{display:block;padding-block:.35rem}
+
+main[data-tab="0"]>h2,main[data-tab="1"]>h2,main[data-tab="3"]>h2,main[data-tab="4"]>h2{
+  margin-block:1.5rem .55rem;font-size:clamp(1rem,4vw,1.2rem);letter-spacing:-.015em;
+}
+.home-greeting{padding:clamp(1rem,5vw,2rem)}
+.team-panel{border-inline-start:3px solid var(--accent)}
+.team-panel>p[role="status"]{margin-block:.35rem}
+.team-match{display:grid;gap:.5rem}
+.team-match .team-details{margin:0}
+.team-versus>div{min-width:0;overflow-wrap:anywhere}
+.study-topic-actions button{min-height:2.5rem}
+nav{padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:380px){
+  .settings-row{min-width:0}
+  .settings-copy{min-width:0;overflow-wrap:anywhere}
+}
