@@ -158,7 +158,7 @@ async function openNotificationMatch(){
   try{
     pendingMatch||=(await sports?.consumeMatch?.())?.id;
     if(!pendingMatch)return;
-    go(3);
+    if(tab!==3)go(3);
     if(areaNeedsPin(3)&&!areaGranted&&!pinSession())return;
     const id=pendingMatch;
     pendingMatch=null;
