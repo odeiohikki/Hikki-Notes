@@ -12,6 +12,7 @@ for source in ('HikkiSportsPlugin.java', 'SportsMessagingService.java'):
 path = Path('android/app/src/main/AndroidManifest.xml')
 namespace = 'http://schemas.android.com/apk/res/android'
 ET.register_namespace('android', namespace)
+ET.register_namespace('tools', 'http://schemas.android.com/tools')
 manifest = ET.parse(path)
 root = manifest.getroot()
 application = root.find('application')
@@ -19,7 +20,13 @@ application = root.find('application')
 def element(parent, tag, **attrs):
     return ET.SubElement(parent, tag, {'{%s}%s' % (namespace, name): value for name, value in attrs.items()})
 
-element(root, 'uses-permission', name='android.permission.SCHEDULE_EXACT_ALARM')
+# The user can grant this special access in Settings. Android's app-side check
+# and Capacitor's inexact fallback still apply when access has not been granted.
+exact = element(root, 'uses-permission', name='android.permission.SCHEDULE_EXACT_ALARM')
+exact.set('{http://schemas.android.com/tools}ignore', 'ProtectedPermissions')
+for permission in root.findall('uses-permission'):
+    root.remove(permission)
+    root.insert(list(root).index(application), permission)
 element(application, 'meta-data', name='com.google.firebase.messaging.default_notification_icon',
         resource='@drawable/ic_stat_general')
 element(application, 'meta-data', name='com.google.firebase.messaging.default_notification_channel_id',
