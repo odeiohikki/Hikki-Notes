@@ -34,6 +34,13 @@ Os 30 avisos iniciais incluíam quatro sugestões de atualização de dependênc
 
 O workflow oficial reaproveita o keystore e a configuração Firebase existentes. Ele exige o package studio.hikki.notes, versionCode 64 e a impressão digital SHA-256 do certificado da R63. O APK candidato é transferido do Actions em um pacote criptografado para entrega no workspace privado. O download só deve ser instalado depois de conferidos pacote, hash e certificado.
 
+## APK verificado
+
+- Build oficial [Android APK 47711433926](https://github.com/odeiohikki/Hikki-Notes/actions/runs/47711433926), commit 151c9a7. O workflow passou por lint, compilação, assinatura e transporte criptografado. Os [testes no GitHub Actions](https://github.com/odeiohikki/Hikki-Notes/actions/runs/47711274152) também passaram.
+- APK Hikki-Notes-2.0.0-rc.1.apk, package studio.hikki.notes, versionCode 64. SHA-256 d4a5e3d3b346a254949bebc2894e38e695a7723f4da6e0d58b0dcc1e6ce2faad.
+- Certificado SHA-256 6332944b395b6489d23f99d6b2c18a8b664994ab88c2c733be84274ae60c793a. O certificado corresponde ao do APK original R63 verificado separadamente. A configuração de origem do WebView também coincide. Isso permite testar a atualização sobre a R63 sem desinstalar.
+- Confirmei no APK os recursos de broto geral, sino de lembretes, capelo de estudos, livro do diário e bola do Meu Time. Confira a exibição de cada categoria na bandeja do Galaxy A05.
+
 ## Galaxy A05
 
 1. Exporte um ZIP e confirme a leitura. Compare o package ID e o certificado do APK novo com a instalação atual e atualize por cima. Confira notas, diário, anexos, lembretes, matérias, flashcards, lixeira, preferências e PIN.
