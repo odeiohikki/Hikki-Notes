@@ -209,3 +209,24 @@ test('monthly reminders complete once and maintain their anchor after a short mo
     assert.deepEqual(output,{first:'2099-02-28',next:'2099-03-31',anchor:31,count:3});
   },{seed:[{id:'monthly',type:'reminder',title:'Mensal',date:'2099-01-31',time:'08:00',repeat:'monthly'}]});
 });
+
+test('notification opens the matching game after unlocking protected Reminders',async()=>{
+  await openApp(async page=>{
+    await page.evaluate(async()=>{
+      localStorage.setItem('pin',await hash('1234'));
+      localStorage.setItem('pinAreas','["3"]');
+      localStorage.setItem('pinMinutes','0');
+      localStorage.setItem('hikkiTeamCache',JSON.stringify({
+        at:Date.now(),games:[{id:'espn-7',status:'FT',date:new Date().toISOString(),home:'Palmeiras',away:'Visitante',
+          league:'Teste',goals:{home:1,away:0}}]
+      }));
+      pendingMatch='7';
+      await openNotificationMatch();
+    });
+    await page.locator('#main').getByRole('button',{name:'Desbloquear'}).click();
+    await page.getByPlaceholder('Digite seu PIN').fill('1234');
+    await page.locator('dialog[open]').getByRole('button',{name:'Desbloquear'}).click();
+    await page.locator('[data-match="espn-7"] details[open]').waitFor();
+    assert.equal(await page.evaluate(()=>pendingMatch),null);
+  });
+});
