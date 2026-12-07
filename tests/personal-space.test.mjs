@@ -334,6 +334,7 @@ test('reference calendars and study progress use stored records',async()=>{
     await page.getByRole('button',{name:'Pausar'}).click();
     await page.getByRole('button',{name:'Retomar'}).click();
     await page.getByRole('button',{name:'Finalizar'}).click();
+    await page.getByRole('button',{name:'Salvar sessão',exact:true}).click();
     await page.locator('#dialog').waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>rows.filter(item=>item.type==='session').length),1);
   },{seed:[
@@ -725,4 +726,129 @@ test('Android reminder reconciliation uses the computed advance and reschedules 
     seed:[{id:'advance',type:'reminder',title:'Aviso 1h antes',date:'2096-12-12',time:'09:00',leadMinutes:60}],
     preferences:{reminderAlerts:'1'}
   });
+});
+
+test('Study progress counts activities, resumes the saved unit and retains independent legacy content status',async()=>{
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Estudos'}).click();
+    await page.getByRole('button',{name:'Abrir Fundamentos'}).click();
+    await page.getByRole('button',{name:'Abrir Conceitos'}).click();
+    await page.getByText('0/0 · Atividades concluídas').waitFor();
+    await page.getByText(/Aprendido.*0 flashcard/).waitFor();
+    await page.getByRole('button',{name:'Editar plano'}).click();
+    await page.getByLabel('Nova atividade').fill('Ler capítulos');
+    await page.getByRole('button',{name:'Adicionar atividade'}).click();
+    await page.getByLabel('Nova atividade').fill('Resolver exercícios');
+    await page.getByRole('button',{name:'Adicionar atividade'}).click();
+    await page.getByRole('button',{name:'Salvar plano'}).click();
+    await page.getByRole('checkbox',{name:'Ler capítulos'}).check();
+    await page.getByText('1/2 · Atividades concluídas').waitFor();
+    await page.locator('#nav').getByRole('button',{name:'Início'}).click();
+    await page.getByText(/Próxima atividade: Resolver exercícios/).first().waitFor();
+    await page.getByRole('button',{name:/Continuar estudo/}).first().click();
+    await page.getByRole('heading',{name:'Conceitos',exact:true}).waitFor();
+    await page.getByRole('checkbox',{name:'Resolver exercícios'}).check();
+    await page.getByText('2/2 · Atividades concluídas').waitFor();
+    await page.getByRole('button',{name:'‹ Fundamentos'}).click();
+    await page.getByText('1/1 · Unidades concluídas').waitFor();
+    assert.equal(await page.evaluate(()=>get('content-legacy').done),true);
+  },{seed:[
+    {id:'fund',type:'subject',title:'Fundamentos'},
+    {id:'concept',type:'unit',parent:'fund',title:'Conceitos'},
+    {id:'content-legacy',type:'topic',parent:'concept',title:'Resumo legado',done:true}
+  ]});
+});
+
+test('Study timer recovers one draft with precise active seconds and week totals exclude the preceding Monday',async()=>{
+  await openApp(async page=>{
+    await page.evaluate(()=>{
+      storeStudyTimer({id:'rec-1',started:Date.now()-37000,paused:Date.now(),elapsed:12000,notes:'Síntese recuperada'});
+    });
+    await page.reload();
+    await page.locator('#nav').getByRole('button',{name:'Estudos'}).click();
+    await page.getByRole('button',{name:/Sessão pausada/}).click();
+    await page.getByLabel('Anotações rápidas').fill('Síntese final');
+    await page.getByRole('button',{name:'Finalizar',exact:true}).click();
+    await page.getByRole('button',{name:'Voltar',exact:true}).click();
+    await page.getByRole('button',{name:'Sessão pronta para registrar'}).click();
+    assert.equal(await page.getByLabel('Observações (opcional)').inputValue(),'Síntese final');
+    await page.getByRole('button',{name:'Salvar sessão',exact:true}).click();
+    await page.locator('#dialog').waitFor({state:'hidden'});
+    const result=await page.evaluate(async()=>{
+      const week=studyWeekDays('2096-12-09');
+      const graph=document.createElement('div');
+      studyGraph(graph,[{date:week[0],minutes:20},{date:shift(week[0],-7),minutes:60}],week);
+      return {count:active('session').length,seconds:get('rec-1').durationSeconds,key:readStudyTimer(),week,labels:[...graph.querySelectorAll('progress')].map(el=>el.getAttribute('aria-label'))};
+    });
+    assert.equal(result.count,1);
+    assert.equal(result.seconds,49);
+    assert.equal(result.key,null);
+    assert.equal(result.labels[0],'Seg · 20 min');
+    assert.equal(result.labels[1],'Ter · 0 min');
+  });
+});
+
+test('Study flashcards reveal before grading and keep review history and due date',async()=>{
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Estudos'}).click();
+    await page.getByRole('button',{name:'Flashcards',exact:true}).click();
+    await page.getByRole('button',{name:'Revisar pendentes (1)'}).click();
+    assert.equal(await page.getByRole('button',{name:'Fácil',exact:true}).count(),0);
+    await page.getByRole('button',{name:'Revelar resposta'}).click();
+    await page.getByRole('button',{name:'Fácil',exact:true}).click();
+    await page.getByRole('heading',{name:'Revisão concluída'}).waitFor();
+    const result=await page.evaluate(()=>[get('card-legacy').nextReview,get('card-legacy').reviewHistory,shift(today(),7),today()]);
+    assert.equal(result[0],result[2]);
+    assert.deepEqual(result[1],[{grade:'Fácil',date:result[3]}]);
+  },{seed:[{id:'card-legacy',type:'flash',title:'Conceito',body:'Resposta'}]});
+});
+
+test('Study academic records persist a validated grade and reimport date ranges without duplicating an ICS entry',async()=>{
+  await openApp(async page=>{
+    const facts=await page.evaluate(async()=>{
+      const content=(end,summary)=>['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:multi','DTSTART;VALUE=DATE:20990201','DTEND;VALUE=DATE:'+end,'SUMMARY:'+summary,'END:VEVENT','END:VCALENDAR'].join('\n');
+      await importAva(content('20990205','Avaliação'));
+      await importAva(content('20990206','Avaliação revisada'));
+      return rows.filter(r=>r.source==='ava').map(r=>[r.title,r.avaEnd,r.avaAllDay]);
+    });
+    assert.deepEqual(facts,[['Avaliação revisada','2099-02-05',true]]);
+    await page.locator('#nav').getByRole('button',{name:'Estudos'}).click();
+    await page.getByRole('button',{name:/Minha faculdade/}).click();
+    await page.locator('#dialog').getByRole('button',{name:'+ Nova',exact:true}).click();
+    await page.getByLabel('Título',{exact:true}).fill('Prova final');
+    await page.getByLabel('Nota obtida').fill('8.5');
+    await page.getByLabel('Nota máxima').fill('10');
+    await page.getByRole('button',{name:'Salvar',exact:true}).click();
+    await page.getByText('8.5 / 10',{exact:false}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>active('assessment').map(r=>[r.score,r.maxScore])),[[8.5,10]]);
+  });
+});
+
+test('Study materials restore attachment bytes and unit relationships from backup',async()=>{
+  await openApp(async page=>{
+    const restored=await page.evaluate(async()=>{
+      const payload={format:'hikki-notes',version:1,items:[
+        {id:'mat-imported',type:'material',title:'Apostila',parent:'u',attachments:[{name:'guia.txt',type:'text/plain',data:btoa('Material real')}]}
+      ]};
+      window.studyRestore=restore(new Blob([packBackup(JSON.stringify(payload))]));
+      return true;
+    });
+    assert.ok(restored);
+    await page.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await page.evaluate(()=>window.studyRestore);
+    await page.getByRole('button',{name:'Entendido'}).click();
+    await page.locator('#nav').getByRole('button',{name:'Estudos'}).click();
+    await page.getByRole('button',{name:'Abrir Matéria importada'}).click();
+    await page.getByRole('button',{name:'Abrir Unidade importada'}).click();
+    await page.getByRole('button',{name:'Materiais',exact:true}).click();
+    const download=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Abrir arquivo'}).click();
+    const archive=await download;
+    assert.equal(archive.suggestedFilename(),'guia.txt');
+    assert.equal(await readFile(await archive.path(),'utf8'),'Material real');
+    assert.equal(await page.evaluate(()=>get('mat-imported').parent),'u');
+  },{seed:[
+    {id:'s',type:'subject',title:'Matéria importada'},
+    {id:'u',type:'unit',parent:'s',title:'Unidade importada'}
+  ]});
 });

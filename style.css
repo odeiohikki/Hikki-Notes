@@ -694,3 +694,106 @@ main[data-tab="3"] .calendar-head .reminder-month-title{font-size:1rem;text-tran
 .reminder-title{padding:0;color:var(--text);letter-spacing:normal}
 .reminder-title h1{font-size:clamp(30px,9vw,39px);letter-spacing:-.045em}
 .reminder-title h1::after{content:none}
+
+/* Estudos */
+:root[data-theme="harmony"][data-area="4"],
+[data-theme="harmony"] :is(.study-screen,.study-popover){
+  --bg:#131925;--card:#19293e;--control:#20334b;--selected:#283d56;--accent:#98bdf2;
+  --muted:#a6b3c5;--border:#34465e;--text:#edf3fb;--page-accent:var(--accent);
+}
+main[data-tab="4"],.study-screen,.study-popover{--study-track:var(--border);--study-green:#a2d8b9;--study-amber:#ebc281;--study-pink:#efaec5}
+.study-heading h1{margin:3px 0 7px;font-size:clamp(1.8rem,8vw,2.45rem);overflow-wrap:anywhere}
+.study-heading p{font-size:.88rem;color:var(--muted);margin:0 0 12px}
+.study-heading.card,.study-college,.study-resume-card,.study-week-card,.study-plan-card,.study-history-section,.study-college-bio{
+  padding:13px;background:var(--card);border:1px solid var(--border);border-radius:15px;
+}
+.study-entry,.study-entry-wrap{width:100%;min-width:0;border-radius:13px}
+.study-entry{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:9px;text-align:left;padding:8px 10px;min-height:52px;margin:0 0 6px;background:var(--card)}
+.study-entry-wrap{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;margin-bottom:6px;background:var(--card);border:1px solid var(--border)}
+.study-entry-wrap .study-entry{border:0;background:transparent;margin:0}
+.study-row-menu{min-height:44px;border:0;background:transparent;margin:0;padding:4px}
+.study-glyph{display:grid;place-items:center;min-height:30px;background:var(--selected);color:var(--accent);font-weight:700;border-radius:8px}
+.study-glyph svg,.study-dashboard-tools svg{width:17px;height:17px;color:var(--accent)}
+.study-entry strong,.study-entry small,.study-next>*{display:block;overflow-wrap:anywhere}
+.study-entry small{margin-top:3px}
+.study-college .study-entry{padding:0;min-height:44px;border:0}
+.study-next{background:var(--control);padding:9px 10px;margin:5px 0 8px}
+.study-next strong{margin:3px 0}
+.study-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.study-actions button{min-height:44px;margin:0;padding:7px 10px}
+.study-dashboard-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px}
+.study-dashboard-tools button{display:grid;align-content:center;justify-items:center;gap:5px;min-height:60px;margin:0;background:var(--card);overflow-wrap:anywhere}
+.study-resume-card h3,.study-material h3,.study-college-bio h3{margin:0 0 5px}
+.study-resume-card p,.study-plan-card p,.study-empty p{margin:4px 0 8px}
+.study-resume-card .tile-action{width:100%;text-align:center;margin-top:8px}
+.study-week-card .section-head{margin:0}
+.study-week-graph{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:5px}
+.study-week-graph>div{display:grid;grid-template-rows:55px auto;gap:4px;text-align:center}
+.study-week-graph small{grid-row:2;font-size:.75rem}
+.study-week-graph progress{grid-row:1;width:18px;height:var(--study-bar);align-self:end;justify-self:center}
+.study-week-graph progress::-webkit-progress-value{background:var(--accent)}
+.study-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(83px,1fr));gap:6px;margin:8px 0}
+.study-metrics .study-metric{display:grid;gap:4px;margin:0;padding:10px;overflow-wrap:anywhere;background:var(--card)}
+.study-metric strong{font-size:1.13rem}
+.study-plan{list-style:none;margin:0;padding:0}
+.study-plan label{display:flex;align-items:center;gap:7px;min-height:44px;margin:0;overflow-wrap:anywhere}
+.study-plan input{width:19px;height:19px;flex:none;margin:0;accent-color:var(--accent)}
+.study-plan li+li{border-top:1px solid var(--border)}
+.study-plan-edit{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.study-plan-edit label{flex-basis:100%;margin:0}
+.study-plan-edit button{margin:0}
+.study-screen .screen-head{z-index:5}
+.study-form{display:grid;gap:10px;margin:0 0 12px}
+.study-form label{display:block;margin:0;font-size:.88rem}
+.study-form :is(input:not([type="checkbox"]),select,textarea){display:block;width:100%;min-width:0;margin:4px 0 0;min-height:44px}
+.study-form textarea{min-height:84px}
+.study-form .study-save{min-height:46px;margin:3px 0 0}
+.study-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+.study-active{width:100%;margin:0 0 10px;min-height:44px;text-align:left;border-color:var(--accent);background:var(--selected)}
+.study-ring{width:min(100%,225px);aspect-ratio:1;border:4px solid var(--study-track);border-top-color:var(--accent);border-right-color:var(--accent);border-radius:50%;display:grid;align-content:center;gap:7px;text-align:center;margin:12px auto;background:var(--card)}
+.study-ring.paused{border-color:var(--study-track)}
+.study-ring strong{font-size:2rem;font-variant-numeric:tabular-nums}
+.study-ring~.study-actions{justify-content:center}
+.study-presets button{flex:1}
+.study-day-chart{display:grid;gap:7px}
+.study-day-chart>div{display:grid;grid-template-columns:40px minmax(0,1fr) 62px;align-items:center;gap:5px}
+.study-day-chart progress,.study-history-section progress{width:100%;accent-color:var(--study-bar-color,var(--accent))}
+.study-day-chart small:last-child{text-align:right}
+.study-history-section h2,.study-college-bio h2{margin:0 0 8px}
+.study-history-section .progress-meter{margin-bottom:8px}
+.study-history-section progress::-webkit-progress-value{background:var(--study-bar-color,var(--accent))}
+.study-material{background:var(--card)}
+.study-attachment-row{padding:5px 0}
+.study-attachment-row small{display:block;overflow-wrap:anywhere}
+.study-flashcard{width:100%;min-height:230px;background:var(--card);display:grid;place-content:center;gap:13px;text-align:center;margin:13px 0;padding:20px;overflow-wrap:anywhere}
+.study-flashcard strong{font-size:1.27rem}
+.study-reveal{width:100%;min-height:46px}
+.study-grades button{flex:1;color:var(--study-pink)}
+.study-grades button:nth-child(2){color:var(--study-amber)}
+.study-grades button:nth-child(3){color:var(--study-green)}
+.study-popover>button{display:block;min-height:44px}
+.study-screen [name="body"]{min-height:unset}
+.study-screen[data-editor="topic"] [name="body"]{min-height:24dvh}
+.study-screen label{overflow-wrap:anywhere}
+nav .study-nav-active{position:relative}
+nav .study-nav-active::before{content:'';position:absolute;top:5px;left:calc(50% + 10px);width:6px;height:6px;border-radius:50%;background:var(--page-accent,var(--accent))}
+.study-heading h1 span{color:var(--accent)}
+.study-week-graph>div{position:relative}
+.study-week-graph progress{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.study-week-graph>div>span{grid-row:1;align-self:end;justify-self:center;background:var(--accent);width:19px;height:var(--study-bar);border-radius:5px 5px 2px 2px}
+.study-screen .study-ring.card{border:4px solid var(--study-track);border-top-color:var(--accent);border-right-color:var(--accent);border-radius:50%}
+.study-screen .study-ring.card.paused{border-color:var(--study-track)}
+.study-date{position:relative}
+.study-date input:not(:focus){color:transparent}
+.study-date input::-webkit-calendar-picker-indicator{opacity:.85}
+.study-date span{position:absolute;bottom:0;left:10px;height:44px;display:flex;align-items:center;pointer-events:none}
+.study-date input:focus+span{display:none}
+.study-choices{border:0;padding:0;margin:0;min-width:0;display:flex;flex-wrap:wrap;gap:5px}
+.study-choices legend{font-size:.88rem;padding:0;margin:0 0 5px}
+.study-choices label{min-height:42px;display:flex;align-items:center;gap:5px;font-size:.8rem;padding:4px 7px;border:1px solid var(--border);border-radius:10px;background:var(--control)}
+.study-choices input[type="radio"]{min-height:0;width:14px;height:14px;margin:0;padding:0;accent-color:var(--accent)}
+.study-choices label:has(:checked){border-color:var(--accent);background:var(--selected)}
+.study-topic [data-study-status="learned"]{color:var(--study-green)}
+.study-topic [data-study-status="review"]{color:var(--study-amber)}
+.study-topic [data-study-status="studying"]{color:var(--accent)}
+.study-topic [data-study-status="new"]{color:var(--muted)}

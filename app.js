@@ -1,7 +1,7 @@
 'use strict';
 
 const APP_VERSION='2.0.0-rc.2';
-const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const date=d=>{d=new Date(d??Date.now());return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};const today=()=>date();const uid=()=>crypto.randomUUID();let db,rows=[],tab=0,day=today(),month=new Date(),query='',folder='',subject='',unit='',review=0,locked=false,favoritesOnly=false;const tabs=['Início','Notas','Diário','Lembretes','Estudos'],icons=['<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>','<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M12 8h5m-5 4h5"/>','<path d="M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-2-1-6-2-10 1z"/>','<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4"/>','<path d="m2 9 10-5 10 5-10 5zM6 11v6c4 3 8 3 12 0v-6M22 9v7"/>'];const types={note:'Anotação',diary:'Registro',reminder:'Lembrete',subject:'Matéria',unit:'Unidade',topic:'Conteúdo',flash:'Flashcard',folder:'Pasta',session:'Sessão',noteLabel:'Etiqueta',diaryFeeling:'Sentimento'};const active=t=>rows.filter(r=>r.type===t&&!r.deleted&&!hiddenByParent(r)&&recordVisible(r));function hiddenByParent(r){const seen=new Set([r.id]);while(r.parent){if(seen.has(r.parent))return true;seen.add(r.parent);r=get(r.parent);if(!r||r.deleted)return true}return false};const get=id=>rows.find(r=>r.id===id);const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});async function load(){rows=await req(db.transaction('items').objectStore('items').getAll())}async function write(items){await new Promise((ok,no)=>{const tx=db.transaction('items','readwrite');items.forEach(r=>tx.objectStore('items').put(r));tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)});await load();syncNativeAlerts().catch(console.warn)}async function save(r){
+const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const date=d=>{d=new Date(d??Date.now());return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};const today=()=>date();const uid=()=>crypto.randomUUID();let db,rows=[],tab=0,day=today(),month=new Date(),query='',folder='',subject='',unit='',review=0,locked=false,favoritesOnly=false;const tabs=['Início','Notas','Diário','Lembretes','Estudos'],icons=['<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>','<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M12 8h5m-5 4h5"/>','<path d="M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-2-1-6-2-10 1z"/>','<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4"/>','<path d="m2 9 10-5 10 5-10 5zM6 11v6c4 3 8 3 12 0v-6M22 9v7"/>'];const types={note:'Anotação',diary:'Registro',reminder:'Lembrete',college:'Faculdade',material:'Material',assessment:'Avaliação',subject:'Matéria',unit:'Unidade',topic:'Conteúdo',flash:'Flashcard',folder:'Pasta',session:'Sessão',noteLabel:'Etiqueta',diaryFeeling:'Sentimento'};const active=t=>rows.filter(r=>r.type===t&&!r.deleted&&!hiddenByParent(r)&&recordVisible(r));function hiddenByParent(r){const seen=new Set([r.id]);while(r.parent){if(seen.has(r.parent))return true;seen.add(r.parent);r=get(r.parent);if(!r||r.deleted)return true}return false};const get=id=>rows.find(r=>r.id===id);const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});async function load(){rows=await req(db.transaction('items').objectStore('items').getAll())}async function write(items){await new Promise((ok,no)=>{const tx=db.transaction('items','readwrite');items.forEach(r=>tx.objectStore('items').put(r));tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)});await load();syncNativeAlerts().catch(console.warn)}async function save(r){
   const record={...r,updated:Date.now()};
   if(record.type!=='diary'||record.deleted){await write([record]);return}
   await new Promise((resolve,reject)=>{
@@ -20,7 +20,7 @@ const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const es
     tx.onabort=()=>reject(conflict?Error('Já existe um registro nessa data. Abra-o para complementar.'):tx.error);
   });
   await load();
-}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor','reminder-screen');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
+}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor','reminder-screen','study-screen');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
   const value=String(text||'').trim();
   if(value.length<=limit)return value;
   const prefix=value.slice(0,limit+1);
@@ -170,7 +170,7 @@ function shortDate(value,options={day:'numeric',month:'long'}){
   return new Date(value+'T12:00:00').toLocaleDateString('pt-BR',options);
 }
 function lastSubject(){
-  const subjects=active('subject');
+  const subjects=studyItems('subject');
   return subjects.find(r=>r.id===localStorage.getItem('lastStudySubject'))||
     subjects.sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
 }
@@ -178,8 +178,8 @@ function enterStudy(record){
   go(4);
   if(!record||!recordVisible(record))return;
   subject=record.id;
-  const remembered=get(localStorage.getItem('lastStudyUnit'));
-  if(remembered?.parent===subject&&!remembered.deleted)unit=remembered.id;
+  const remembered=rememberedUnit(record);
+  if(remembered){openStudyUnit(remembered);return}
   render();
 }
 function openTeam(){
@@ -246,10 +246,7 @@ function homeView(){
       const record=lastSubject();
       const box=tile(area,'<div class="tile-label">'+tabIcon(4)+' '+homeSections[key]+'</div><h2>'+
         esc(record?title(record):'Aprenda no seu próprio ritmo.')+'</h2>','tone-4');
-      if(record){
-        const topics=subjectTopics(record.id);
-        box.append(progressMeter(topics.filter(x=>x.done).length,topics.length,'Conteúdos estudados'));
-      }
+      studyResume(box,record);
       if(key==='studySummary'){
         const minutes=active('session').filter(x=>x.date>=shift(today(),-6)&&x.date<=today()).reduce((sum,x)=>sum+(Number(x.minutes)||0),0);
         const info=document.createElement('p');
@@ -295,12 +292,7 @@ function progressMeter(value,total,label){
   wrapper.append(bar,text);
   return wrapper;
 }
-function subjectTopics(id){
-  const units=new Set(active('unit').filter(record=>record.parent===id).map(record=>record.id));
-  return active('topic').filter(record=>units.has(record.parent));
-}
-
-function render(){clearCalendarUrls();main.classList.remove('notes-space','diary-space');if(locked)return;if(folder&&(!get(folder)||get(folder).deleted||hiddenByParent(get(folder))))folder='';if(subject&&(!get(subject)||get(subject).deleted)){subject='';unit=''}if(unit&&(!get(unit)||get(unit).deleted))unit='';$('#nav').replaceChildren(...tabs.map((t,i)=>{const b=button('',()=>go(i),i===tab?'active':'');b.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[i]}</svg>${t}`;b.setAttribute("aria-current",i===tab?"page":"false");return b}));main.dataset.tab=String(tab);document.documentElement.dataset.area=String(tab);if(areaNeedsPin(tab)&&!pinSession()&&!areaGranted){areaGate();return}heading(tabs[tab],['Seu espaço pessoal','Ideias, projetos e pensamentos','Um espaço para suas memórias','Organize seus compromissos','Acompanhe seu aprendizado'][tab]);if(tab===0){homeView();return}if(tab===1)notesView();if(tab===2)diaryView();if(tab===3){reminderView()}if(tab===4){study()}}
+function render(){clearCalendarUrls();main.classList.remove('notes-space','diary-space');if(locked)return;if(folder&&(!get(folder)||get(folder).deleted||hiddenByParent(get(folder))))folder='';if(subject&&(!get(subject)||get(subject).deleted)){subject='';unit=''}if(unit&&(!get(unit)||get(unit).deleted))unit='';$('#nav').replaceChildren(...tabs.map((t,i)=>{const b=button('',()=>go(i),i===tab?'active':'');b.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[i]}</svg>${t}`;b.setAttribute("aria-current",i===tab?"page":"false");if(i===4&&readStudyTimer())b.classList.add('study-nav-active');return b}));main.dataset.tab=String(tab);document.documentElement.dataset.area=String(tab);if(areaNeedsPin(tab)&&!pinSession()&&!areaGranted){areaGate();return}heading(tabs[tab],['Seu espaço pessoal','Ideias, projetos e pensamentos','Um espaço para suas memórias','Organize seus compromissos','Acompanhe seu aprendizado'][tab]);if(tab===0){homeView();return}if(tab===1)notesView();if(tab===2)diaryView();if(tab===3){reminderView()}if(tab===4){study()}}
 let noteTag='';
 const noteKinds={notebook:'Caderninho',list:'Lista',dual:'Dupla',board:'Mural',table:'Tabela',script:'Roteiro'};
 const noteStyle={
@@ -2669,13 +2661,14 @@ function reminderEditor(initial){
   update();
   titleHead.focus();
 }
-function edit(type,initial={}){if(!recordVisible({...initial,type}))return hikkiAlert('Área protegida. Abra a área correspondente primeiro.');if(type==='note')return noteEditor(initial);if(type==='diary')return initial.id?diaryReader(initial.id):diaryEditor(initial);if(type==='reminder')return reminderEditor(initial);const r={id:uid(),type,created:Date.now(),body:'',...initial};resetDialog();
+function edit(type,initial={}){if(!recordVisible({...initial,type}))return hikkiAlert('Área protegida. Abra a área correspondente primeiro.');if(type==='note')return noteEditor(initial);if(type==='diary')return initial.id?diaryReader(initial.id):diaryEditor(initial);if(type==='reminder')return reminderEditor(initial);if(type==='session')return studySession(initial);if(type==='flash')return studyFlashEditor(initial);const r={id:uid(),type,created:Date.now(),body:'',...initial};resetDialog();
 dlg.classList.add('space-editor');
 dlg.dataset.editor=type;
 const editorHead=document.createElement('div');
 editorHead.className='screen-head';
 const h=document.createElement('h2');
 h.textContent=types[type];
+if(type==='topic')dlg.classList.add('study-screen');
 const editorStatus=document.createElement('small');
 editorStatus.setAttribute('role','status');
 editorStatus.textContent=get(r.id)?'Salvo':'';
@@ -2683,31 +2676,53 @@ const back=button('‹',()=>dlg.dispatchEvent(new Event('cancel',{cancelable:tru
 back.setAttribute('aria-label','Voltar');
 editorHead.append(back,h,editorStatus);
 dlg.append(editorHead);
-const f=document.createElement('form');dlg.append(f);const F=(...a)=>f.append(field(...a));F('title',type==='flash'?'Pergunta':'Título',r.title);if(type==='folder'){
+const f=document.createElement('form');dlg.append(f);const F=(...a)=>f.append(field(...a));F('title',type==='flash'?'Pergunta':'Título',r.title);if(['subject','unit','topic'].includes(type))f.elements.title.required=true;if(type==='folder'){
   dlg.classList.add('notes-folder-editor');
   h.textContent=r.title?'Personalizar pasta':'Nova pasta';
   F('description','Descrição (opcional)',r.description);
   F('defaultNoteKind','Tipo sugerido',r.defaultNoteKind||'','select',[['','Nenhuma sugestão'],...Object.entries(noteKinds)]);
   const descendants=new Set(active('folder').filter(entry=>noteFolderTrail(entry).some(parent=>parent.id===r.id)).map(entry=>entry.id));
   F('parent','Pasta superior',r.parent||'','select',[['','Sem pasta'],...active('folder').filter(entry=>!descendants.has(entry.id)&&entry.id!==r.id).map(entry=>[entry.id,title(entry)])]);
-}if(type==='folder'||type==='subject')folderStyle(f,r);if(!['folder','subject','unit'].includes(type))F('body',type==='flash'?'Resposta':'Conteúdo',r.body,'textarea');if(type==='topic'){const area=f.elements.body,bar=document.createElement('div');bar.className='row format';area.parentElement.before(bar);for(const [label,mark] of [['Negrito','**'],['Itálico','_']])add(bar,label,()=>{const a=area.selectionStart,b=area.selectionEnd;area.setRangeText(mark+area.value.slice(a,b)+mark,a,b,'select');area.focus();schedule()});const preview=document.createElement('div');preview.className='card';preview.hidden=true;area.parentElement.after(preview);add(bar,'Prévia',()=>{preview.hidden=!preview.hidden;preview.innerHTML=formatted(area.value)});area.addEventListener('input',()=>{if(!preview.hidden)preview.innerHTML=formatted(area.value)})}if(['note','subject'].includes(type))F('category','Categoria',r.category);if(type==='topic'){
+}if(type==='folder'||type==='subject')folderStyle(f,r);if(!['folder','subject','unit'].includes(type))F('body',type==='flash'?'Resposta':'Conteúdo',r.body,'textarea');if(type==='topic'){const area=f.elements.body,bar=document.createElement('div');bar.className='row format';area.parentElement.before(bar);for(const [label,mark] of [['Negrito','**'],['Itálico','_']])add(bar,label,()=>{const a=area.selectionStart,b=area.selectionEnd;area.setRangeText(mark+area.value.slice(a,b)+mark,a,b,'select');area.focus();schedule()});const preview=document.createElement('div');preview.className='card';preview.hidden=true;area.parentElement.after(preview);add(bar,'Prévia',()=>{preview.hidden=!preview.hidden;preview.innerHTML=formatted(area.value)});area.addEventListener('input',()=>{if(!preview.hidden)preview.innerHTML=formatted(area.value)})}if(type==='subject'){F('category','Origem',r.category);F('studyHours','Carga horária (horas)',r.studyHours,'number');f.elements.studyHours.min=0}if(type==='topic'){
   F('studyStatus','Situação',r.studyStatus||(r.done?'learned':'new'),'select',
     [['new','Não iniciado'],['studying','Estudando'],['review','Precisa de revisão'],['learned','Aprendido']]);
-}if(type==='session'){
-  F('subjectId','Matéria',r.subjectId||subject,'select',[['','Sem matéria'],...active('subject').map(record=>[record.id,title(record)])]);
-  F('sessionKind','Tipo de estudo',r.sessionKind||'','select',[['','Não informado'],['reading','Leitura'],['class','Aula'],['practice','Prática'],['review','Revisão']]);
-  F('minutes','Minutos',r.minutes||0,'number');f.elements.minutes.min=0;F('date','Data',r.date||today(),'date');}let attachments=[...(r.attachments||[])];if(type==='topic'){const list=document.createElement('div');
+}let tags=[...(r.tags||[])];
+let attachments=[...(r.attachments||[])];if(type==='topic'){
+const info=document.createElement('small');
+info.textContent=r.updated?'Atualizado em '+new Date(r.updated).toLocaleString('pt-BR'):'Novo conteúdo';
+f.prepend(info);
+const chips=document.createElement('div');
+chips.className='reminder-tags';
+const drawTags=()=>{
+  chips.replaceChildren();
+  for(const value of tags){
+    const chip=document.createElement('span');
+    chip.textContent=value;
+    chips.append(labelTone(chip,value));
+  }
+};
+drawTags();
+add(f,'Etiquetas',()=>labelManager(tags,values=>{tags=values;drawTags();schedule()},false,'Etiquetas do conteúdo'));
+f.append(chips);
+for(const item of active('reminder').filter(item=>item.link===r.id))add(f,'Lembrete: '+title(item),async()=>{
+  await flush();dlg.close();edit('reminder',item);
+});
+add(f,'Vincular lembrete',async()=>{
+  dirty=true;await flush();dlg.close();
+  edit('reminder',{link:r.id,date:today(),title:title(get(r.id)||r),reminderKind:'linked'});
+});
+const list=document.createElement('div');
 list.className='editor-attachments';
 f.append(list);const draw=()=>{clearDialogUrls();list.dataset.layout=f.elements.attachmentView?.value||'grid';list.replaceChildren();attachments.forEach((a,i)=>{const c=document.createElement('div');c.className='card';const url=URL.createObjectURL(a.blob);dialogUrls.push(url);if(a.blob.type.startsWith('image/')){const im=document.createElement('img');im.loading='lazy';im.src=url;im.alt=a.name;c.append(im);
-if(type==='diary'&&i===0){const cover=document.createElement('small');cover.className='cover-label';cover.textContent='Capa';c.append(cover)}}else{const l=document.createElement('a');l.href=url;l.download=a.name;l.textContent=a.name;c.append(l)}add(c,'Remover',()=>{attachments.splice(i,1);draw();schedule()});list.append(c)})};draw();const inp=document.createElement('input');inp.type='file';inp.multiple=true;if(type!=='topic')inp.accept='image/*';inp.onchange=act(async()=>{const files=Array.from(inp.files);inp.value='';pendingAttachments++;try{attachments.push(...await Promise.all(files.map(prepareAttachment)));draw();schedule()}finally{pendingAttachments--}});const pick=document.createElement('button');pick.type='button';pick.textContent=type==='topic'?'Anexos':'Adicionar imagem';if(type==='topic')pick.className='study-attachment';pick.onclick=()=>inp.click();inp.hidden=true;f.append(inp,pick)}let timer,chain=Promise.resolve(),dirty=false,pendingAttachments=0;function snapshot(){const o={...r,...get(r.id),attachments:[...attachments]};for(const e of f.elements)if(e.name&&e.name!=='diaryMoodTag')o[e.name]=e.type==='checkbox'?e.checked:e.value;
-if(type==='topic')o.done=o.studyStatus==='learned';
+if(type==='diary'&&i===0){const cover=document.createElement('small');cover.className='cover-label';cover.textContent='Capa';c.append(cover)}}else{const l=document.createElement('a');l.href=url;l.download=a.name;l.textContent=a.name;c.append(l)}add(c,'Remover',async()=>{if(await hikkiConfirm('Remover este anexo do conteúdo?')){attachments.splice(i,1);draw();schedule()}});list.append(c)})};draw();const inp=document.createElement('input');inp.type='file';inp.multiple=true;if(type!=='topic')inp.accept='image/*';inp.onchange=act(async()=>{const files=Array.from(inp.files);inp.value='';pendingAttachments++;try{attachments.push(...await Promise.all(files.map(prepareAttachment)));draw();schedule()}finally{pendingAttachments--}});const pick=document.createElement('button');pick.type='button';pick.textContent=type==='topic'?'Anexos':'Adicionar imagem';if(type==='topic')pick.className='study-attachment';pick.onclick=()=>inp.click();inp.hidden=true;f.append(inp,pick)}let timer,chain=Promise.resolve(),dirty=false,pendingAttachments=0;function snapshot(){const o={...r,...get(r.id),attachments:[...attachments]};for(const e of f.elements)if(e.name&&e.name!=='diaryMoodTag')o[e.name]=e.type==='checkbox'?e.checked:e.value;
+if(type==='topic'){o.done=o.studyStatus==='learned';o.tags=tags}
 return o}function flush(){if(pendingAttachments)return Promise.reject(Error('Aguarde o processamento dos anexos.'));clearTimeout(timer);if(!dirty)return chain;dirty=false;const o=snapshot();if(!f.checkValidity()){dirty=true;return Promise.reject(Error('Confira os campos do formulário.'))}chain=chain.catch(()=>{}).then(()=>save(o)).then(()=>{editorStatus.textContent='Salvo'}).catch(e=>{dirty=true;editorStatus.textContent='Falha ao salvar';throw e});return chain}function schedule(){dirty=true;editorStatus.textContent='Salvando…';clearTimeout(timer);timer=setTimeout(()=>{if(!pendingAttachments&&f.checkValidity())flush().catch(e=>hikkiAlert(e.message))},500)}f.oninput=schedule;f.onsubmit=e=>e.preventDefault();const controls=document.createElement('div');controls.className='row';dlg.append(controls);add(controls,'Salvar e fechar',async()=>{dirty=true;await flush();dlg.close();render()},'primary');add(controls,'Fechar',async()=>{await flush();dlg.close();render()});if(true){if(type!=='topic')add(controls,'Excluir',async()=>{if(!get(r.id)&&!dirty){dlg.close();render();return}if(!await hikkiConfirm('Mover para a lixeira?'))return;await flush();await save({...r,...get(r.id),deleted:true});dlg.close();render()},'danger');if(type==='subject')add(controls,'+ Lembrete vinculado',async()=>{dirty=true;await flush();dlg.close();edit('reminder',{link:r.id,date:today(),title:title(get(r.id)||r)})});}dlg.oncancel=e=>{e.preventDefault();flush().then(()=>{dlg.close();render()}).catch(e=>hikkiAlert(e.message))};const symbols={'Salvar e fechar':'✓','Fechar':'×','Excluir':'trash','+ Lembrete vinculado':'bell','+ Flashcard':'cards','Abrir vínculo':'link','Negrito':'B','Itálico':'I','Prévia':'eye','Adicionar imagem':'image','Anexar arquivo':'clip','Remover':'×'};const paths={trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',cards:'M5 4h14v16H5zM8 8h8M8 12h8',link:'M10 13l4-4M8 16l-2 2a4 4 0 0 1-5-5l5-5a4 4 0 0 1 5 0M13 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-5 0',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',image:'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M15 7h.01',clip:'M8 13l7-7a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L13 2'};for(const b of dlg.querySelectorAll('button')){const label=b.textContent.trim(),sym=symbols[label];if(!sym)continue;b.title=label;b.setAttribute('aria-label',label);b.classList.add('editor-icon');if(paths[sym])b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[sym]+'"/></svg>';else b.textContent=sym;const caption=document.createElement('span');caption.className='tool-caption';caption.textContent=({'Salvar e fechar':'Salvar','+ Lembrete vinculado':'Lembrete','+ Flashcard':'Flashcard','Adicionar imagem':'Imagem','Anexar arquivo':'Arquivo'})[label]||label;b.append(caption)}controls.classList.add('editor-actions');dlg.showModal()}
 
 const avaKey='hikkiAvaUrl';let avaBusy=false,avaStatus='';
 function parseAva(raw){if(!raw.includes('BEGIN:VCALENDAR')||!raw.includes('END:VCALENDAR'))throw Error('Arquivo não é um calendário válido');const out=[];let e=null;const un=v=>v.replace(/\\[nN]/g,'\n').replace(/\\([,;\\])/g,'$1');for(const line of raw.replace(/\r?\n[ \t]/g,'').split(/\r?\n/)){if(line==='BEGIN:VEVENT'){e={};continue}if(line==='END:VEVENT'){if(e?.UID&&(e.STATUS==='CANCELLED'||e.SUMMARY&&e.DTSTART))out.push(e);e=null;continue}if(!e)continue;const i=line.indexOf(':');if(i<0)continue;const [k,...params]=line.slice(0,i).split(';');
 if(['UID','SUMMARY','DESCRIPTION','DTSTART','DTEND','STATUS','URL','RECURRENCE-ID','CATEGORIES'].includes(k)){
   e[k]=un(line.slice(i+1));
-  if(k==='DTSTART')e.timezone=params.find(p=>p.startsWith('TZID='))?.slice(5).replace(/^"|"$/g,'');
+  if(k==='DTSTART'||k==='DTEND')e[k+'Zone']=params.find(p=>p.startsWith('TZID='))?.slice(5).replace(/^"|"$/g,'');
 }}return out}
 function avaDate(value,timezone){
   const match=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(value||'');
@@ -2759,19 +2774,23 @@ async function mergeAva(raw,source){
       }
       continue;
     }
-    const dt=avaDate(event.DTSTART,event.timezone);
+    const dt=avaDate(event.DTSTART,event.DTSTARTZone);
     if(!dt){ignored++;continue}
-    if(dt.date<today())continue;
+    const allDay=event.DTSTART.length===8;
+    const end=avaDate(event.DTEND,event.DTENDZone);
+    const endDate=end&&allDay&&event.DTEND.length===8?shift(end.date,-1):end?.date;
+    if((endDate||dt.date)<today())continue;
     const id=variant?.id||(!root||root.avaContext==null?occurrence:occurrence+'-'+await hash(context));
     const old=items.get(id)||get(id);
     if(old?.deleted)continue;
     const next={...old,id,type:'reminder',title:event.SUMMARY,body:event.DESCRIPTION||'',category:'Unigrande',...dt,
-      source:'ava',avaOccurrence:occurrence,avaContext:context,avaCancelled:false,
+      source:'ava',avaOccurrence:occurrence,avaContext:context,avaCancelled:false,avaEnd:endDate||dt.date,avaAllDay:allDay,
+      leadMinutes:old?.leadMinutes??studyProfile()?.leadMinutes??0,
       notificationPrivacy:'private',folderIcon:'calendar',folderColor:folderColors[1],repeat:'none',
       created:old?.created||Date.now(),updated:Date.now()};
     if(old?.avaCancelled)next.done=false;
     if(!old){added++;items.set(id,next)}
-    else if(['title','body','date','time','avaContext','avaCancelled'].some(key=>old[key]!==next[key])){
+    else if(['title','body','date','time','avaContext','avaCancelled','avaEnd','avaAllDay'].some(key=>old[key]!==next[key])){
       changed++;
       items.set(id,{...next,alerted:null});
     }
@@ -2784,165 +2803,801 @@ async function mergeAva(raw,source){
 }
 
 async function syncAva(manual=false){if(avaBusy||locked||!db||!localStorage.getItem(avaKey))return;avaBusy=true;try{const u=new URL(localStorage.getItem(avaKey));if(u.protocol!=='https:'||u.hostname!=='ava.unigrande.edu.br')throw Error('Endereço inválido');const res=await fetch(u.href,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error('Falha HTTP');await importAva(await res.text(),'Calendário Unigrande')}catch(e){avaStatus='Não foi possível sincronizar diretamente. Importe o arquivo .ics ou tente novamente.'}finally{avaBusy=false;if(tab===4&&!dlg.open&&!locked)render();if(manual)hikkiAlert(avaStatus)}}
-let avaExpanded=false;
-function avaPanel(){const c=card();c.classList.add('ava-panel');const events=active('reminder').filter(r=>r.source==='ava'&&upcoming(r)).sort((a,b)=>(a.date+' '+(a.time||'')).localeCompare(b.date+' '+(b.time||'')));const head=document.createElement('div');head.className='ava-head';c.append(head);const toggle=button('',()=>{avaExpanded=!avaExpanded;render()},'ava-toggle');toggle.innerHTML=folderGlyph('calendar',folderColors[0])+'<span><strong>Minha faculdade</strong><small>Unigrande</small></span><span>'+(avaExpanded?'⌃':'⌄')+'</span>';toggle.setAttribute('aria-expanded',String(avaExpanded));head.append(toggle);add(head,'↗ AVA',()=>window.open('https://ava.unigrande.edu.br/avaunigrande/my/','_blank','noopener'),'ava-small');const next=events[0];const preview=button('',()=>{avaExpanded=!avaExpanded;render()},'ava-next');preview.innerHTML='<small>Próximo evento</small><strong>'+esc(next?title(next).replace(/^Início (da |das |de )?/i,'In. ')+' · '+new Date(next.date+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'short'}):'Nenhum evento próximo')+'</strong>';c.append(preview);const status=document.createElement('small');status.className='ava-status';status.textContent=[
-  localStorage.getItem('avaSource'),
-  localStorage.getItem('avaLast')?'Última importação '+localStorage.getItem('avaLast'):'Calendário não conectado',
-  avaStatus,
-  events.length+' eventos'
-].filter(Boolean).join(' · ');c.append(status);if(avaExpanded){const details=document.createElement('div');details.className='ava-details';c.append(details);for(const r of events){const b=button('',()=>edit('reminder',r),'ava-event');b.innerHTML=folderGlyph('calendar',folderColors[0])+'<span><strong>'+esc(title(r))+'</strong><small>'+esc(reminderDate(r))+'</small></span>';details.append(b)}const foot=document.createElement('div');foot.className='ava-head';details.append(foot);add(foot,'⚙ Configurar',()=>{resetDialog();const h=document.createElement('h2');h.textContent='Calendário acadêmico';dlg.append(h);const p=document.createElement('p');p.textContent='Exporte o calendário .ics no AVA e importe aqui. Se tiver dificuldades, consulte o ChatGPT para orientação.';dlg.append(p);const f=document.createElement('input');f.type='file';f.accept='.ics,text/calendar';f.onchange=act(async()=>{if(!f.files[0])return;await importAva(await f.files[0].text());dlg.close();render();hikkiAlert(avaStatus)});f.hidden=true;dlg.append(f);add(dlg,'Importar calendário (.ics)',()=>f.click(),'primary');add(dlg,'Fechar',()=>dlg.close());dlg.showModal()},'ava-small')}}
-function studyWeek(){
-  const sessions=active('session');
-  const days=Array.from({length:7},(_,i)=>shift(today(),i-6));
-  const values=days.map(day=>sessions.filter(record=>record.date===day).reduce((sum,record)=>sum+(Number(record.minutes)||0),0));
-  const total=values.reduce((sum,n)=>sum+n,0);
-  const graph=tile(main,'<div class="section-head"><h2>Minha semana</h2><small>'+total+' min</small></div>','study-overview');
-  const grid=document.createElement('div');
-  grid.className='study-chart';
-  for(const [index,day] of days.entries()){
-    const cell=document.createElement('div');
-    const bar=document.createElement('span');
-    const minutes=values[index];
-    bar.style.setProperty('--amount',Math.round(minutes/Math.max(1,...values)*100)+'%');
-    bar.title=minutes+' min';
-    const label=document.createElement('small');
-    label.textContent=shortDate(day,{weekday:'short'}).slice(0,3);
-    cell.setAttribute('aria-label',label.textContent+', '+minutes+' minutos');
-    cell.append(bar,label);
-    grid.append(cell);
-  }
-  graph.append(grid);
+const studyKinds=[['reading','Leitura'],['class','Aula'],['exercises','Exercícios'],['review','Revisão'],['assessment','Avaliação'],['practice','Prática']];
+const studyRatings=[['','Sem avaliação'],['hard','Tive dificuldades'],['partial','Entendi parcialmente'],['well','Entendi bem'],['great','Aprendi bastante']];
+const studyColors=['#98bdf2','#9bcfb6','#c5aaf2','#e4bb86','#e6a6bc'];
+const studyOrder=(a,b)=>(a.studyOrder??a.created??0)-(b.studyOrder??b.created??0)||a.id.localeCompare(b.id);
+const studyItems=(type,parent)=>active(type).filter(r=>!r.archived&&(parent===undefined||r.parent===parent)).sort(studyOrder);
+const studyUnits=id=>studyItems('unit',id);
+const studyTasks=r=>Array.isArray(r?.studyTasks)?r.studyTasks:[];
+const unitComplete=r=>studyTasks(r).length?studyTasks(r).every(task=>task.done):!!r.unitComplete;
+const courseStatus=r=>{
+  const units=studyUnits(r.id);
+  if(units.length&&units.every(unitComplete))return 'Concluída';
+  return units.some(u=>unitComplete(u)||studyTasks(u).some(task=>task.done)||studyItems('topic',u.id).some(x=>x.done||x.studyStatus&&x.studyStatus!=='new'))?'Em andamento':'Não iniciada';
+};
+const studyProfile=()=>active('college').find(r=>r.id==='study-college');
+const studySeconds=r=>Math.max(0,Number(r.durationSeconds??Number(r.minutes)*60)||0);
+const studyTotal=records=>records.reduce((sum,record)=>sum+studySeconds(record),0);
+function studyDuration(seconds){
+  if(seconds>0&&seconds<60)return Math.floor(seconds)+' s';
+  const minutes=Math.round(seconds/60);
+  return (minutes>=60?Math.floor(minutes/60)+' h ':'')+(minutes%60)+' min';
 }
+function studyRelations(record){
+  const parent=get(record.parent);
+  const module=parent?.type==='unit'?parent:parent?.type==='topic'?get(parent.parent):get(record.unitId);
+  return {unitId:module?.id||record.unitId||'',subjectId:module?.parent||record.subjectId||''};
+}
+function studyFrame(label,back=()=>dlg.close()){
+  const head=settingsFrame(label,back);
+  dlg.classList.add('study-screen');
+  head.tabIndex=-1;
+  head.focus();
+}
+function studySection(container,title,action,run){sectionHeader(container,title,action,run)}
+function rememberedUnit(course){
+  const previous=get(localStorage.getItem('lastStudyUnit'));
+  return studyUnits(course.id).find(r=>r.id===previous?.id)||studyUnits(course.id).find(r=>!unitComplete(r))||studyUnits(course.id)[0];
+}
+function studyResume(box,record){
+  if(!record)return;
+  const module=rememberedUnit(record);
+  const task=studyTasks(module).find(item=>!item.done);
+  const units=studyUnits(record.id);
+  if(module){
+    const detail=document.createElement('p');
+    detail.textContent=title(module)+(task?' · Próxima atividade: '+task.title:unitComplete(module)?' · Unidade concluída':'');
+    box.append(detail);
+  }
+  box.append(progressMeter(units.filter(unitComplete).length,units.length,'Unidades concluídas'));
+}
+const studyWeekdays=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+function studyWeekDays(value=today()){
+  const weekday=new Date(value+'T12:00:00').getDay();
+  const monday=shift(value,-((weekday+6)%7));
+  return studyWeekdays.map((_,i)=>shift(monday,i));
+}
+function studyGraph(box,sessions,days=studyWeekDays(),vertical=false){
+  const totals=new Map(days.map(day=>[day,0]));
+  for(const record of sessions)if(totals.has(record.date))totals.set(record.date,totals.get(record.date)+studySeconds(record));
+  const max=Math.max(1,...totals.values());
+  const graph=document.createElement('div');
+  graph.className=vertical?'study-week-graph':'study-day-chart';
+  days.forEach((day,index)=>{
+    const value=totals.get(day);
+    const name=days.length===7?studyWeekdays[index]:shortDate(day,{day:'2-digit',month:'2-digit'});
+    const entry=document.createElement('div');
+    const text=document.createElement('small');
+    text.textContent=name;
+    const bar=document.createElement('progress');
+    bar.max=max;
+    bar.value=value;
+    bar.setAttribute('aria-label',name+' · '+studyDuration(value));
+    entry.append(text,bar);
+    if(!vertical){
+      const amount=document.createElement('small');
+      amount.textContent=studyDuration(value);
+      entry.append(amount);
+    }else{
+      const fill=document.createElement('span');
+      fill.setAttribute('aria-hidden','true');
+      fill.style.setProperty('--study-bar',value/max*100+'%');
+      entry.append(fill);
+      text.title=studyDuration(value);
+    }
+    graph.append(entry);
+  });
+  box.append(graph);
+}
+function studyMetrics(box,metrics){
+  const grid=document.createElement('div');
+  grid.className='study-metrics';
+  for(const [value,label] of metrics)tile(grid,'<strong>'+esc(value)+'</strong><small>'+esc(label)+'</small>','study-metric');
+  box.append(grid);
+}
+function studyRow(container,icon,label,meta,open,aria){
+  const row=button('',
+    open,'study-entry');
+  row.innerHTML='<span class="study-glyph">'+icon+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(meta)+'</small></span><span aria-hidden="true">›</span>';
+  if(aria)row.setAttribute('aria-label',aria);
+  container.append(row);
+  return row;
+}
+function studyListMenu(record,records){
+  const p=notesSubdialog('Opções de '+title(record));
+  p.classList.add('study-popover');
+  add(p,'Editar',()=>{p.close();edit(record.type,record)});
+  for(const [offset,label] of [[-1,'Mover para cima'],[1,'Mover para baixo']]){
+    const target=records[records.indexOf(record)+offset];
+    if(target)add(p,label,async()=>{
+      const ordered=[...records];
+      const from=ordered.indexOf(record),to=ordered.indexOf(target);
+      [ordered[from],ordered[to]]=[ordered[to],ordered[from]];
+      await write(ordered.map((item,index)=>({...get(item.id),studyOrder:index})));
+      p.close();render();
+    });
+  }
+  add(p,record.archived?'Restaurar do arquivo':'Arquivar',async()=>{
+    await save({...get(record.id),archived:!record.archived});p.close();render();
+  });
+  add(p,'Mover para a lixeira',async()=>{
+    if(!await hikkiConfirm('Mover '+title(record)+' para a lixeira? Registros associados ficam ocultos até a restauração.'))return;
+    await save({...get(record.id),deleted:true});p.close();render();
+  },'danger');
+}
+function studyManage(type,parent){
+  const p=notesSubdialog(type==='subject'?'Matérias arquivadas':'Unidades arquivadas');
+  p.classList.add('study-popover');
+  const archived=active(type).filter(r=>r.archived&&(!parent||r.parent===parent));
+  if(!archived.length)p.append('Nenhum item arquivado.');
+  for(const r of archived)add(p,'Restaurar '+title(r),async()=>{
+    await save({...get(r.id),archived:false});
+    p.close();render();
+  });
+}
+let unitSection='overview';
 function openStudyUnit(record){
   unit=record.id;
+  unitSection='overview';
   localStorage.setItem('lastStudyUnit',record.id);
+  localStorage.setItem('lastStudySubject',record.parent);
   render();
 }
-function studyHistory(){
-  settingsFrame('Meu aprendizado',()=>dlg.close());
-  const sessions=active('session').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const total=sessions.reduce((sum,r)=>sum+(Number(r.minutes)||0),0);
-  tile(dlg,'<div class="section-head"><h2>'+total+' min</h2><strong>'+sessions.length+' sessões</strong></div>','study-overview');
-  for(const r of sessions){
-    const row=button('',()=>{dlg.close();edit('session',r)},'settings-row');
-    row.innerHTML=tabIcon(4)+'<span><strong>'+esc(title(r))+'</strong><small>'+
-      esc((r.date?shortDate(r.date):'Sem data')+' · '+r.minutes+' min')+'</small></span>';
-    dlg.append(row);
-  }
-  if(!sessions.length)tile(dlg,'<p>Nenhuma sessão registrada.</p>','study-overview');
-}
-function studyTimer(){
-  if(!localStorage.getItem('studyStart'))localStorage.setItem('studyStart',Date.now());
-  settingsFrame('Modo estudo',()=>dlg.close());
-  dlg.dataset.editor='session';
-  const timer=tile(dlg,'<div class="study-clock"><small>Tempo de estudo</small><strong id="studyElapsed"></strong></div>','study-timer-screen');
-  const draw=()=>{
-    const paused=Number(localStorage.getItem('studyPaused'));
-    const controls=document.createElement('div');
-    controls.className='row';
-    timer.querySelector('.row')?.remove();
-    add(controls,paused?'Retomar':'Pausar',()=>{
-      if(paused){
-        localStorage.setItem('studyStart',Number(localStorage.getItem('studyStart'))+Date.now()-paused);
-        localStorage.removeItem('studyPaused');
-      }else localStorage.setItem('studyPaused',Date.now());
-      draw();
+function studyPlans(module,box){
+  const tasks=studyTasks(module);
+  if(!tasks.length){
+    const empty=document.createElement('p');
+    empty.textContent='Adicione atividades ou marque a unidade como concluída.';
+    box.append(empty);
+    add(box,module.unitComplete?'Reabrir unidade':'Concluir unidade',async()=>{
+      await save({...get(module.id),unitComplete:!module.unitComplete});render();
     });
-    add(controls,'Finalizar',async()=>{
-      const start=Number(localStorage.getItem('studyStart'));
-      const end=Number(localStorage.getItem('studyPaused'))||Date.now();
-      await save({id:uid(),type:'session',title:'Sessão de estudo',subjectId:subject,minutes:Math.max(0,Math.round((end-start)/60000)),date:today()});
-      localStorage.removeItem('studyStart');
-      localStorage.removeItem('studyPaused');
-      dlg.close();
+    return;
+  }
+  const list=document.createElement('ul');
+  list.className='study-plan';
+  for(const task of tasks){
+    const item=document.createElement('li');
+    const label=document.createElement('label');
+    const toggle=document.createElement('input');
+    toggle.type='checkbox';
+    toggle.checked=!!task.done;
+    toggle.onchange=act(async()=>{
+      const current=get(module.id);
+      await save({...current,studyTasks:studyTasks(current).map(entry=>entry.id===task.id?{...entry,done:toggle.checked}:entry)});
       render();
-    },'primary');
-    timer.append(controls);
-    updateClock();
+    });
+    label.append(toggle,document.createTextNode(task.title));
+    item.append(label);
+    list.append(item);
+  }
+  box.append(list);
+}
+function studyEditPlan(module){
+  const p=notesSubdialog('Editar plano de estudo');
+  p.classList.add('study-popover');
+  const state=studyTasks(module).map(task=>({...task}));
+  const list=document.createElement('div');
+  const form=document.createElement('form');
+  const input=field('activity','Nova atividade');
+  input.querySelector('input').required=true;
+  const addAction=document.createElement('button');
+  addAction.textContent='Adicionar atividade';
+  form.append(input,addAction);
+  const draw=()=>{
+    list.replaceChildren();
+    for(const [index,task] of state.entries()){
+      const row=document.createElement('div');
+      row.className='study-plan-edit';
+      const label=field('task','Atividade '+(index+1),task.title);
+      label.querySelector('input').oninput=event=>{task.title=event.target.value};
+      row.append(label);
+      for(const [offset,caption] of [[-1,'Subir'],[1,'Descer']])if(state[index+offset])add(row,caption,()=>{
+        [state[index],state[index+offset]]=[state[index+offset],state[index]];draw();
+      });
+      add(row,'Remover',()=>{state.splice(index,1);draw()});
+      list.append(row);
+    }
   };
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const title=form.elements.activity.value.trim();
+    if(!title)return;
+    state.push({id:uid(),title,done:false});form.reset();draw();
+  };
+  p.append(list,form);
+  add(p,'Salvar plano',async()=>{
+    if(state.some(task=>!task.title.trim()))throw Error('Preencha o nome de todas as atividades.');
+    await save({...get(module.id),studyTasks:state.map(task=>({...task,title:task.title.trim()})),unitComplete:false});
+    p.close();render();
+  },'primary');
   draw();
 }
 function study(){
-  const course=get(subject),module=get(unit);
+  const course=studyItems('subject').find(r=>r.id===subject);
+  const module=course&&studyUnits(course.id).find(r=>r.id===unit);
+  main.replaceChildren();
+  const current=readStudyTimer();
+  if(current)add(main,current.finished?'Sessão pronta para registrar':'◉ Sessão '+(current.paused?'pausada':'em andamento'),
+    ()=>current.finished?studySession({},current):studyTimer(),'study-active');
   if(!course){
-    avaPanel();
+    const head=document.createElement('div');
+    head.className='study-heading';
+    head.innerHTML='<h1>Estudos<span>.</span></h1><p>Aprenda no seu próprio ritmo.</p>';
+    main.append(head);
+    const college=studyProfile();
+    const next=academicEvents().find(r=>!r.done&&(r.avaEnd||r.date)>=today());
+    const card=tile(main,'','study-college');
+    studyRow(card,tabIcon(4),'Minha faculdade',college?[college.institution,college.course].filter(Boolean).join(' · '):'Configurar instituição e curso',studyCollege);
+    tile(card,'<small>Próximo compromisso</small><strong>'+esc(next?title(next):'Nenhum compromisso acadêmico próximo')+
+      '</strong>'+(next?'<small>'+esc(academicDate(next))+'</small>':''),'study-next');
+    const access=document.createElement('div');
+    access.className='study-actions';
+    add(access,'Acessar AVA',()=>openAcademicLink(college?.avaUrl||legacyAvaUrl));
+    add(access,'Calendário',studyCollege);
+    card.append(access);
     const recent=lastSubject();
     if(recent){
-      const box=tile(main,'<div class="tile-label">'+tabIcon(4)+' Continue aprendendo</div><h2>'+esc(title(recent))+'</h2>','study-resume tone-4');
-      const topics=subjectTopics(recent.id);
-      box.append(progressMeter(topics.filter(r=>r.done).length,topics.length,'Conteúdos estudados'));
-      add(box,'Continuar estudo ›',()=>enterStudy(recent),'tile-action');
+      studySection(main,'Continue aprendendo');
+      const resume=tile(main,'<h3>'+esc(title(recent))+'</h3>','study-resume-card');
+      studyResume(resume,recent);
+      add(resume,'Continuar estudo ›',()=>enterStudy(recent),'tile-action');
     }
-    studyWeek();
-    sectionHeader(main,'Minhas matérias','+ Matéria',()=>edit('subject'));
-    for(const record of active('subject')){
-      const topics=subjectTopics(record.id);
-      const c=tile(main,'','course-row');
-      const open=button('',()=>{
-        subject=record.id;
-        localStorage.setItem('lastStudySubject',subject);
-        render();
-      },'course-open');
-      open.innerHTML=folderGlyph(record.folderIcon||'book',record.folderColor)+'<span><strong>'+esc(title(record))+
-        '</strong><small>'+topics.filter(r=>r.done).length+'/'+topics.length+' conteúdos estudados</small></span><span>›</span>';
-      open.setAttribute('aria-label','Abrir '+title(record));
-      c.append(open);
-      const editButton=button('⋯',()=>edit('subject',record),'inline-overflow');
-      editButton.setAttribute('aria-label','Editar '+title(record));
-      c.append(editButton);
+    const week=studyWeekDays();
+    const sessions=active('session').filter(r=>week.includes(r.date));
+    const summary=tile(main,'<div class="section-head"><h2>Minha semana</h2><small>'+studyDuration(studyTotal(sessions))+'</small></div>','study-week-card');
+    studyGraph(summary,sessions,week,true);
+    studySection(main,'Minhas matérias','+ Nova',()=>edit('subject'));
+    const courses=studyItems('subject');
+    if(!courses.length)tile(main,'<p>Nenhuma matéria cadastrada.</p>','study-empty');
+    for(const record of courses){
+      const line=document.createElement('div');
+      line.className='study-entry-wrap';
+      studyRow(line,folderGlyph(record.folderIcon||'book',record.folderColor),title(record),
+        [record.category||'Independente',studyUnits(record.id).length+' unidade(s)',courseStatus(record)].join(' · '),
+        ()=>{subject=record.id;localStorage.setItem('lastStudySubject',subject);render()},'Abrir '+title(record));
+      add(line,'⋯',()=>studyListMenu(record,courses),'study-row-menu');
+      line.lastChild.setAttribute('aria-label','Opções de '+title(record));
+      main.append(line);
     }
+    if(active('subject').some(r=>r.archived))add(main,'Matérias arquivadas',()=>studyManage('subject'),'text-action');
     const actions=document.createElement('div');
-    actions.className='study-tool-grid';
-    for(const [label,action] of [
-      [localStorage.getItem('studyStart')?'Retomar cronômetro':'Estudar agora',studyTimer],
-      ['Registrar sessão',()=>edit('session')],['Flashcards',flashReview],['Histórico',studyHistory]
-    ])add(actions,label,action);
+    actions.className='study-dashboard-tools';
+    for(const [label,icon,action] of [['Estudar agora','clock',studyTimer],['Registrar sessão','book',()=>studySession()],
+      ['Flashcards','checklist',()=>studyFlashcards()],['Histórico','calendar',studyHistory]]){
+      const item=button('',()=>action());
+      item.innerHTML=folderGlyph(icon)+'<span>'+label+'</span>';
+      actions.append(item);
+    }
     main.append(actions);
     return;
   }
-  add(main,'‹ '+(module?title(course):'Minhas matérias'),()=>{if(module)unit='';else subject='';render()},'text-action');
-  const contents=module?active('topic').filter(r=>r.parent===module.id):subjectTopics(course.id);
-  const hero=tile(main,'<h2>'+esc(title(module||course))+'</h2>','course-hero tone-4');
-  hero.append(progressMeter(contents.filter(x=>x.done).length,contents.length,'Conteúdos estudados'));
+  add(main,'‹ '+(module?title(course):'Estudos'),()=>{if(module)unit='';else subject='';render()},'text-action');
+  const head=tile(main,'<h1>'+esc(title(module||course))+'</h1><p>'+esc(module?'Unidade · '+(unitComplete(module)?'Concluída':'Em estudo'):
+    [course.category||'Independente',course.studyHours?course.studyHours+' horas':'',courseStatus(course)].filter(Boolean).join(' · '))+'</p>','study-heading');
   if(!module){
-    sectionHeader(main,'Unidades','+ Unidade',()=>edit('unit',{parent:course.id}));
-    for(const record of active('unit').filter(x=>x.parent===course.id)){
-      const topics=contents.filter(x=>x.parent===record.id);
-      const c=tile(main,'','course-row');
-      const open=button('',()=>openStudyUnit(record),'course-open');
-      open.setAttribute('aria-label','Abrir '+title(record));
-      open.innerHTML=tabIcon(4)+'<span><strong>'+esc(title(record))+'</strong><small>'+
-        topics.filter(x=>x.done).length+'/'+topics.length+' conteúdos estudados</small></span><span>›</span>';
-      c.append(open);
-      const editButton=button('⋯',()=>edit('unit',record),'inline-overflow');
-      editButton.setAttribute('aria-label','Editar '+title(record));
-      c.append(editButton);
+    const units=studyUnits(course.id);
+    const flashes=active('flash').filter(r=>studyRelations(r).subjectId===course.id);
+    const tasks=units.flatMap(studyTasks);
+    head.append(progressMeter(units.filter(unitComplete).length,units.length,'Unidades concluídas'));
+    studyMetrics(main,[[studyDuration(studyTotal(active('session').filter(r=>studyRelations(r).subjectId===course.id))),'Estudadas'],
+      [tasks.filter(r=>r.done).length+'/'+tasks.length,'Atividades'],[flashes.length,'Flashcards']]);
+    studySection(main,'Unidades','+ Unidade',()=>edit('unit',{parent:course.id}));
+    for(const [index,r] of units.entries()){
+      const line=document.createElement('div');
+      line.className='study-entry-wrap';
+      studyRow(line,String(index+1).padStart(2,'0'),title(r),unitComplete(r)?'Concluída':studyTasks(r).some(x=>x.done)?'Em andamento':'Não iniciada',
+        ()=>openStudyUnit(r),'Abrir '+title(r));
+      add(line,'⋯',()=>studyListMenu(r,units),'study-row-menu');
+      line.lastChild.setAttribute('aria-label','Opções de '+title(r));
+      main.append(line);
     }
-  }else{
-    sectionHeader(main,'Meus conteúdos','+ Conteúdo',()=>edit('topic',{parent:module.id}));
-    for(const record of contents)topicCard(record);
-    const actions=document.createElement('div');
-    actions.className='study-tool-grid';
-    add(actions,'Estudar agora',studyTimer);
-    add(actions,'Lixeira da unidade',()=>unitTrash(module.id));
-    main.append(actions);
+    if(!units.length)tile(main,'<p>Nenhuma unidade cadastrada.</p>','study-empty');
+    if(active('unit').some(r=>r.parent===course.id&&r.archived))add(main,'Unidades arquivadas',()=>studyManage('unit',course.id),'text-action');
+    return;
+  }
+  const tasks=studyTasks(module);
+  head.append(progressMeter(tasks.filter(r=>r.done).length,tasks.length,'Atividades concluídas'));
+  segmented(main,[['overview','Visão geral'],['materials','Materiais'],['revision','Revisão']],unitSection,value=>{unitSection=value;render()});
+  if(unitSection==='materials'){studyMaterials(module);return}
+  if(unitSection==='revision'){
+    studySection(main,'Flashcards','+ Cartão',()=>studyFlashEditor({unitId:module.id,subjectId:course.id}));
+    add(main,'Abrir flashcards da unidade',()=>studyFlashcards(module.id));
+    studyAssessmentList(main,active('assessment').filter(r=>studyRelations(r).unitId===module.id),()=>studyAssessment({unitId:module.id,subjectId:course.id}));
+    return;
+  }
+  studySection(main,'Plano de estudo','Editar plano',()=>studyEditPlan(module));
+  studyPlans(module,tile(main,'','study-plan-card'));
+  studySection(main,'Meus conteúdos','+ Conteúdo',()=>edit('topic',{parent:module.id}));
+  const contents=studyItems('topic',module.id);
+  if(!contents.length)tile(main,'<p>Nenhum conteúdo nesta unidade.</p>','study-empty');
+  contents.forEach(topicCard);
+  const actions=document.createElement('div');
+  actions.className='study-actions';
+  add(actions,'Estudar agora',()=>studyTimer(),'primary');
+  add(actions,'Lixeira da unidade',()=>unitTrash(module.id));
+  main.append(actions);
+}
+const timerKey='hikkiStudyTimer';
+function readStudyTimer(){
+  try{
+    const stored=JSON.parse(localStorage.getItem(timerKey)||'null');
+    if(stored?.id)return get(stored.id)?null:stored;
+  }catch{}
+  const then=Number(localStorage.getItem('studyStart'));
+  if(!then)return null;
+  const legacy={id:uid(),started:then,paused:Number(localStorage.getItem('studyPaused'))||0,elapsed:0,notes:'',subjectId:subject,unitId:unit};
+  storeStudyTimer(legacy);
+  localStorage.removeItem('studyStart');
+  localStorage.removeItem('studyPaused');
+  return legacy;
+}
+function storeStudyTimer(timer){localStorage.setItem(timerKey,JSON.stringify(timer))}
+function timerSeconds(timer){return Math.floor(((timer.elapsed||0)+(timer.started?Math.max(0,(timer.paused||Date.now())-timer.started):0))/1000)}
+function studyLocation(form,record,changed=()=>{}){
+  const courses=active('subject').filter(r=>!r.archived||r.id===record.subjectId).sort(studyOrder);
+  const courseField=field('subjectId','Matéria',record.subjectId,'select',[['','Estudo livre'],...courses.map(r=>[r.id,title(r)])]);
+  const unitField=field('unitId','Unidade',record.unitId,'select');
+  const course=courseField.querySelector('select'),module=unitField.querySelector('select');
+  const refresh=value=>{
+    const units=course.value?active('unit').filter(r=>r.parent===course.value&&(!r.archived||r.id===value)).sort(studyOrder):[];
+    module.replaceChildren(new Option('Sem unidade',''),...units.map(r=>new Option(title(r),r.id)));
+    module.value=units.some(r=>r.id===value)?value:'';
+  };
+  form.append(courseField,unitField);
+  course.onchange=()=>{refresh('');changed(course.value,module.value)};
+  module.onchange=()=>changed(course.value,module.value);
+  refresh(record.unitId);
+  return {course,module};
+}
+function updateClock(){
+  const elapsed=$('#studyElapsed');
+  if(!elapsed)return;
+  const timer=readStudyTimer();
+  if(!timer)return;
+  const seconds=timerSeconds(timer);
+  elapsed.textContent=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
+}
+function studyTimer(){
+  let timer=readStudyTimer();
+  if(timer?.finished){studySession({},timer);return}
+  if(!timer){
+    timer={id:uid(),started:Date.now(),paused:0,elapsed:0,notes:'',subjectId:subject,unitId:unit};
+    storeStudyTimer(timer);
+  }
+  studyFrame('Modo estudo',()=>{dlg.close();render()});
+  const panel=document.createElement('div');
+  panel.className='study-form';
+  dlg.append(panel);
+  studyLocation(panel,timer,(subjectId,unitId)=>{Object.assign(timer,{subjectId,unitId});storeStudyTimer(timer)});
+  const clock=tile(panel,'<small>TEMPO DE ESTUDO</small><strong id="studyElapsed"></strong><small class="timer-state"></small>','study-ring');
+  const actions=document.createElement('div');
+  actions.className='study-actions';
+  const pause=button('',()=>{
+    if(timer.paused){
+      timer.elapsed+=(timer.paused-timer.started);
+      timer.started=Date.now();timer.paused=0;
+    }else timer.paused=Date.now();
+    storeStudyTimer(timer);draw();
+  });
+  actions.append(pause);
+  add(actions,'Finalizar',()=>{
+    timer={...timer,elapsed:Math.max(1000,(timer.elapsed||0)+Math.max(0,(timer.paused||Date.now())-timer.started)),
+      started:0,paused:0,finished:true,date:today()};
+    storeStudyTimer(timer);
+    studySession({},timer);
+  },'primary');
+  panel.append(actions);
+  const notes=field('notes','Anotações rápidas',timer.notes,'textarea');
+  notes.querySelector('textarea').oninput=event=>{timer.notes=event.target.value;storeStudyTimer(timer)};
+  panel.append(notes);
+  function draw(){
+    pause.textContent=timer.paused?'Retomar':'Pausar';
+    clock.querySelector('.timer-state').textContent=timer.paused?'Sessão pausada':'Sessão em andamento';
+    clock.classList.toggle('paused',!!timer.paused);
+    updateClock();
+  }
+  draw();
+}
+function studyForm(form,saveForm,label='Salvar'){
+  const submit=document.createElement('button');
+  submit.className='primary study-save';
+  submit.textContent=label;
+  form.append(submit);
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(submit.disabled)return;
+    submit.disabled=true;
+    try{await saveForm(form.elements)}
+    catch(error){hikkiAlert(error.message)}
+    finally{submit.disabled=false}
+  };
+  dlg.append(form);
+}
+function studyDateField(value){
+  const label=field('date','Data',value,'date');
+  label.classList.add('study-date');
+  const input=label.querySelector('input');
+  const mirror=document.createElement('span');
+  mirror.setAttribute('aria-hidden','true');
+  const update=()=>{mirror.textContent=input.value.split('-').reverse().join('/')};
+  input.addEventListener('input',update);
+  update();
+  label.append(mirror);
+  return label;
+}
+function studyChoices(name,label,options,value){
+  const group=document.createElement('fieldset');
+  group.className='study-choices study-'+name;
+  const heading=document.createElement('legend');
+  heading.textContent=label;
+  group.append(heading);
+  for(const [key,text] of options){
+    const option=document.createElement('label');
+    const radio=document.createElement('input');
+    radio.type='radio';radio.name=name;radio.value=key;radio.checked=key===value;
+    option.append(radio,document.createTextNode(text));
+    group.append(option);
+  }
+  return group;
+}
+function studySession(record={},timer=null,returnTo=null){
+  const initial={subjectId:subject,unitId:unit,title:'',date:today(),...record};
+  const draft=timer?.draft||initial;
+  const id=record.id||timer?.id||uid();
+  const seconds=timer?timerSeconds(timer):studySeconds(record);
+  const shownMinutes=Math.max(1,Math.round(seconds/60));
+  let dirty=false;
+  studyFrame(record.id?'Editar sessão':'Registrar sessão',async()=>{
+    if(dirty&&!timer&&!await hikkiConfirm('Descartar as alterações da sessão?'))return;
+    if(returnTo)returnTo();else{dlg.close();render()}
+  });
+  const form=document.createElement('form');
+  form.className='study-form';
+  studyLocation(form,{...initial,...(timer||{}),...timer?.draft});
+  form.append(field('title','Assunto livre',draft.title||''),studyChoices('sessionKind','Tipo de estudo',studyKinds,draft.sessionKind||'reading'));
+  const minutes=field('minutes','Minutos',draft.minutes??(seconds?shownMinutes:''),'number');
+  Object.assign(minutes.querySelector('input'),{min:1,max:100000,required:true});
+  form.append(minutes);
+  const presets=document.createElement('div');
+  presets.className='study-actions study-presets';
+  for(const value of [15,30,45,60])add(presets,value+' min',()=>{
+    form.elements.minutes.value=value;
+    form.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  form.append(presets,studyDateField(draft.date||timer?.date||today()),
+    studyChoices('rating','Como foi seu aprendizado? (opcional)',studyRatings,draft.rating||''),
+    field('body','Observações (opcional)',draft.body??timer?.notes??'','textarea'));
+  form.elements.date.required=true;
+  form.oninput=()=>{
+    dirty=true;
+    if(timer){
+      timer.draft=Object.fromEntries(new FormData(form));
+      storeStudyTimer(timer);
+    }
+  };
+  studyForm(form,async fields=>{
+    const count=Number(fields.minutes.value);
+    if(!Number.isFinite(count)||count<=0)throw Error('Informe uma duração positiva.');
+    const values=Object.fromEntries(new FormData(form));
+    const course=get(values.subjectId),module=get(values.unitId);
+    await save({...record,...values,title:values.title.trim()||title(module||course||{type:'session'}),id,type:'session',created:record.created||Date.now(),
+      minutes:count,durationSeconds:seconds&&count===shownMinutes?seconds:count*60});
+    if(timer&&readStudyTimer()===null)localStorage.removeItem(timerKey);
+    if(returnTo)returnTo();else{dlg.close();render()}
+  },'Salvar sessão');
+  if(timer)add(form,'Descartar sessão do cronômetro',async()=>{
+    if(!await hikkiConfirm('Descartar o tempo e as anotações desta sessão?'))return;
+    if(readStudyTimer()?.id===timer.id)localStorage.removeItem(timerKey);
+    dlg.close();render();
+  },'danger');
+  if(record.id)add(form,'Excluir sessão',async()=>{
+    if(!await hikkiConfirm('Mover esta sessão para a lixeira?'))return;
+    await save({...get(id),deleted:true});
+    if(returnTo)returnTo();else{dlg.close();render()}
+  },'danger');
+}
+function studyHistory(period='week',selected=''){
+  studyFrame('Meu aprendizado');
+  const filter=document.createElement('div');
+  filter.className='study-form study-filter';
+  const periods=[['week','Esta semana'],['last','Semana passada'],['month','Este mês'],['all','Todo o histórico']];
+  filter.append(field('period','Período',period,'select',periods),field('subject','Matéria',selected,'select',
+    [['','Todas'],...active('subject').map(r=>[r.id,title(r)])]));
+  const [p,s]=filter.querySelectorAll('select');
+  filter.onchange=()=>studyHistory(p.value,s.value);
+  dlg.append(filter);
+  const from=period==='last'?shift(today(),-7):today();
+  const week=studyWeekDays(from);
+  const month=today().slice(0,7);
+  const sessions=active('session').filter(r=>(!selected||studyRelations(r).subjectId===selected)&&
+    (period==='all'||(period==='month'?r.date?.startsWith(month):week.includes(r.date)))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||studyOrder(b,a));
+  studyMetrics(dlg,[[studyDuration(studyTotal(sessions)),'Tempo estudado'],[sessions.length,'Sessões realizadas']]);
+  const timeline=tile(dlg,'<h2>Tempo por dia</h2>','study-history-section');
+  if(period==='week'||period==='last')studyGraph(timeline,sessions,week);
+  else if(sessions.length)studyGraph(timeline,sessions,[...new Set(sessions.map(r=>r.date).filter(Boolean))].sort());
+  else timeline.append('Nenhuma sessão neste período.');
+  const sums=new Map();
+  for(const record of sessions){
+    const key=studyRelations(record).subjectId;
+    sums.set(key,(sums.get(key)||0)+studySeconds(record));
+  }
+  const distribution=tile(dlg,'<h2>Distribuição por matéria</h2>','study-history-section');
+  const total=studyTotal(sessions)||1;
+  let i=0;
+  for(const [id,seconds] of [...sums].sort((a,b)=>b[1]-a[1])){
+    const label=title(get(id)||{title:id?'Matéria indisponível':'Estudo livre'});
+    const item=progressMeter(seconds,total,label+' · '+studyDuration(seconds));
+    item.querySelector('small').textContent=label+' · '+studyDuration(seconds)+' · '+Math.round(seconds/total*100)+'%';
+    item.style.setProperty('--study-bar-color',studyColors[i++%studyColors.length]);
+    distribution.append(item);
+  }
+  if(!sums.size)distribution.append('Sem tempo registrado.');
+  studySection(dlg,'Sessões recentes');
+  for(const r of sessions)studyRow(dlg,folderGlyph('clock'),title(r),
+    [r.date?shortDate(r.date):'Sem data',studyKinds.find(([id])=>id===r.sessionKind)?.[1],studyDuration(studySeconds(r))].filter(Boolean).join(' · '),
+    ()=>studySession(r,null,()=>studyHistory(period,selected)));
+}
+function studyFlashEditor(record={},returnTo=null){
+  const initial={...studyRelations(record),...record};
+  studyFrame(record.id?'Editar flashcard':'Novo flashcard',()=>returnTo?returnTo():dlg.close());
+  const form=document.createElement('form');
+  form.className='study-form';
+  studyLocation(form,initial);
+  form.append(field('title','Pergunta',record.title),field('body','Resposta',record.body,'textarea'));
+  const content=field('parent','Conteúdo vinculado',record.parent||'','select');
+  form.append(content);
+  const select=form.elements.parent;
+  const refresh=()=>{
+    const module=form.elements.unitId.value;
+    select.replaceChildren(new Option('Nenhum',''),...studyItems('topic',module).filter(r=>module&&r.parent===module).map(r=>new Option(title(r),r.id)));
+  };
+  refresh();
+  if(record.parent){
+    if(!Array.from(select.options).some(option=>option.value===record.parent))select.add(new Option('Vínculo anterior',record.parent));
+    select.value=record.parent;
+  }
+  form.onchange=event=>{if(['subjectId','unitId'].includes(event.target.name))refresh()};
+  form.elements.title.required=true;form.elements.body.required=true;
+  studyForm(form,async fields=>{
+    const values=Object.fromEntries(new FormData(form));
+    if(!values.title.trim()||!values.body.trim())throw Error('Preencha a pergunta e a resposta.');
+    if(!values.parent)delete values.parent;
+    const next={...record,...values,parent:values.parent||'',id:record.id||uid(),type:'flash',created:record.created||Date.now()};
+    await save(next);
+    if(returnTo)returnTo();else{dlg.close();render()}
+  });
+  if(record.id)add(form,'Excluir flashcard',async()=>{
+    if(!await hikkiConfirm('Mover este flashcard para a lixeira?'))return;
+    await save({...get(record.id),deleted:true});
+    if(returnTo)returnTo();else{dlg.close();render()}
+  },'danger');
+}
+function studyFlashcards(context='',scope='all'){
+  studyFrame(context?'Flashcards da unidade':'Flashcards');
+  const back=()=>studyFlashcards(context,scope);
+  const records=studyItems('flash').filter(r=>!context||studyRelations(r).unitId===context);
+  const due=records.filter(r=>!r.nextReview||r.nextReview<=today());
+  const filters=document.createElement('div');
+  filters.className='study-actions';
+  add(filters,'+ Novo',()=>studyFlashEditor({unitId:context,subjectId:get(context)?.parent||''},back),'primary');
+  if(due.length)add(filters,'Revisar pendentes ('+due.length+')',()=>studyReview(due,back));
+  if(records.length)add(filters,'Revisar todos',()=>studyReview(records,back));
+  dlg.append(filters);
+  segmented(dlg,[['all','Todos'],['due','Pendentes']],scope,value=>studyFlashcards(context,value));
+  const visible=scope==='due'?due:records;
+  if(!visible.length)tile(dlg,'<p>Nenhum flashcard nesta seleção.</p>','study-empty');
+  for(const r of visible)studyRow(dlg,folderGlyph('checklist'),title(r),
+    [get(studyRelations(r).unitId)?.title,r.nextReview?'Revisão '+shortDate(r.nextReview):'A revisar'].filter(Boolean).join(' · '),
+    ()=>studyFlashEditor(r,back));
+}
+function studyReview(records,back,index=0,revealed=false){
+  studyFrame('Revisão',back);
+  dlg.append(progressMeter(index,records.length,'Cartões revisados'));
+  if(index>=records.length){tile(dlg,'<h2>Revisão concluída</h2><p>'+records.length+' cartão(ões) revisado(s).</p>','study-flashcard');add(dlg,'Voltar aos flashcards',back);return}
+  const record=get(records[index].id);
+  const card=button('',()=>studyReview(records,back,index,!revealed),'study-flashcard');
+  card.innerHTML='<small>'+(revealed?'RESPOSTA':'PERGUNTA')+'</small><strong>'+esc(revealed?record.body:title(record))+'</strong><small>Toque para virar o cartão</small>';
+  dlg.append(card);
+  if(!revealed){add(dlg,'Revelar resposta',()=>studyReview(records,back,index,true),'study-reveal');return}
+  const actions=document.createElement('div');
+  actions.className='study-actions study-grades';
+  let pending=false;
+  for(const [grade,days] of [['Difícil',1],['Razoável',3],['Fácil',7]])add(actions,grade,async()=>{
+    if(pending)return;
+    pending=true;
+    try{
+      const current=get(record.id);
+      await save({...current,nextReview:shift(today(),days),reviewHistory:[...(current.reviewHistory||[]),{grade,date:today()}]});
+      studyReview(records,back,index+1);
+    }finally{pending=false}
+  });
+  dlg.append(actions);
+}
+function studyWebUrl(value){
+  try{const url=new URL(value);if(['https:','http:'].includes(url.protocol)&&!url.username&&!url.password)return url.href}catch{}
+  return '';
+}
+function openAcademicLink(value){
+  const url=studyWebUrl(value);
+  if(!url){studyCollegeSettings();return}
+  window.open(url,'_blank','noopener,noreferrer');
+}
+function studyMaterials(module){
+  studySection(main,'Materiais de estudo','+ Material',()=>studyMaterialEditor(module));
+  const materials=studyItems('material',module.id);
+  const withFiles=studyItems('topic',module.id).filter(r=>r.attachments?.length);
+  if(!materials.length&&!withFiles.length)tile(main,'<p>Nenhum material nesta unidade.</p>','study-empty');
+  for(const r of materials){
+    const box=tile(main,'<h3>'+esc(title(r))+'</h3>','study-material');
+    if(studyWebUrl(r.url))add(box,'Abrir link ↗',()=>window.open(studyWebUrl(r.url),'_blank','noopener,noreferrer'));
+    for(const attachment of r.attachments||[])studyAttachment(box,attachment);
+    add(box,'Editar',()=>studyMaterialEditor(module,r));
+  }
+  for(const r of withFiles){
+    const box=tile(main,'<h3>'+esc(title(r))+'</h3>','study-material');
+    for(const attachment of r.attachments)studyAttachment(box,attachment);
+    add(box,'Abrir conteúdo',()=>edit('topic',r));
   }
 }
-function flashReview(answered=false){
-  const cards=active('flash');
-  settingsFrame('Revisão',()=>dlg.close());
-  dlg.dataset.editor='topic';
-  if(!cards.length){
-    tile(dlg,'<p>Nenhum flashcard criado.</p>','flash-card');
-    return;
+function studyAttachment(box,attachment){
+  const line=document.createElement('div');
+  line.className='study-attachment-row';
+  const label=document.createElement('small');
+  label.textContent=attachment.name+' · '+(attachment.blob?.type||'Arquivo');
+  line.append(label);
+  add(line,'Abrir arquivo',()=>{
+    if(!attachment.blob?.size)throw Error('O arquivo não está disponível.');
+    const href=URL.createObjectURL(attachment.blob);
+    const link=document.createElement('a');
+    link.href=href;link.download=attachment.name;
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(href),60000);
+  });
+  if(attachment.blob?.size&&navigator.canShare){
+    const file=new File([attachment.blob],attachment.name,{type:attachment.blob.type});
+    if(navigator.canShare({files:[file]}))add(line,'Compartilhar',async()=>{
+      try{await navigator.share({files:[file]})}catch(error){if(error.name!=='AbortError')throw error}
+    });
   }
-  const index=review%cards.length;
-  const record=cards[index];
-  dlg.append(progressMeter(index+1,cards.length,'Flashcards'));
-  const preview=tile(dlg,'<small>'+(answered?'Resposta':'Pergunta')+'</small><h2>'+
-    esc(answered?record.body:title(record))+'</h2>','flash-card');
-  add(preview,answered?'Mostrar pergunta':'Mostrar resposta',()=>flashReview(!answered),'tile-action');
-  add(dlg,'Próximo',()=>{review++;flashReview()},'primary');
+  box.append(line);
+}
+function studyMaterialEditor(module,record={}){
+  studyFrame(record.id?'Editar material':'Novo material');
+  const form=document.createElement('form');
+  form.className='study-form';
+  form.append(field('title','Nome',record.title),field('url','Link (opcional)',record.url,'url'));
+  const files=field('files','Anexar arquivos','','file');
+  files.querySelector('input').multiple=true;
+  form.append(files);
+  form.elements.title.required=true;
+  let attachments=[...(record.attachments||[])];
+  const existing=document.createElement('div');
+  form.append(existing);
+  const show=()=>{
+    existing.replaceChildren();
+    for(const entry of attachments){
+      const row=document.createElement('div');
+      studyAttachment(row,entry);
+      add(row,'Remover anexo',async()=>{
+        if(await hikkiConfirm('Remover este anexo do material?')){attachments=attachments.filter(x=>x!==entry);show()}
+      },'danger');
+      existing.append(row);
+    }
+  };
+  show();
+  studyForm(form,async fields=>{
+    const title=fields.title.value.trim();
+    const raw=fields.url.value.trim();
+    const url=studyWebUrl(raw);
+    if(!title||raw&&!url)throw Error('Informe um nome e um link HTTP ou HTTPS válido.');
+    const next=attachments.concat(await Promise.all([...fields.files.files].map(prepareAttachment)));
+    if(!next.length&&!url)throw Error('Adicione um arquivo ou um link.');
+    await save({...record,id:record.id||uid(),type:'material',parent:module.id,title,url,attachments:next,created:record.created||Date.now()});
+    dlg.close();render();
+  });
+  if(record.id)add(form,'Mover material para a lixeira',async()=>{
+    if(!await hikkiConfirm('Mover o material para a lixeira?'))return;
+    await save({...get(record.id),deleted:true});dlg.close();render();
+  },'danger');
+}
+const legacyAvaUrl='https://ava.unigrande.edu.br/avaunigrande/my/';
+const academicEvents=()=>active('reminder').filter(r=>r.source==='ava'&&!r.avaCancelled).sort(reminderOrder);
+function academicDate(r){
+  const start=shortDate(r.date);
+  if(r.avaEnd&&r.avaEnd!==r.date)return start+' a '+shortDate(r.avaEnd);
+  return start+(r.avaAllDay?' · Dia inteiro':r.time?' · '+r.time:'');
+}
+function studyCollegeSettings(){
+  const record=studyProfile()||{};
+  studyFrame('Configurar faculdade',studyCollege);
+  const form=document.createElement('form');
+  form.className='study-form';
+  form.append(field('institution','Instituição',record.institution),field('course','Curso',record.course),
+    field('modality','Modalidade',record.modality,'select',[['','Não informada'],['Presencial','Presencial'],['Remoto','Remoto'],['Híbrido','Híbrido']]),
+    field('avaUrl','Endereço do AVA',record.avaUrl,'url'),field('portalUrl','Endereço do portal do aluno',record.portalUrl,'url'),
+    field('leadMinutes','Antecedência dos avisos do calendário',String(record.leadMinutes??0),'select',reminderLeads.map(([n,label])=>[String(n),label])));
+  form.elements.institution.required=true;
+  studyForm(form,async()=>{
+    const values=Object.fromEntries(new FormData(form));
+    if(!values.institution.trim()||['avaUrl','portalUrl'].some(key=>values[key]&&!studyWebUrl(values[key])))throw Error('Informe a instituição e endereços HTTP ou HTTPS válidos.');
+    const next={...record,...values,id:'study-college',type:'college',title:values.institution.trim(),leadMinutes:Number(values.leadMinutes)};
+    const changed=next.leadMinutes!==(record.leadMinutes??0);
+    await write([next,...(changed?academicEvents().filter(r=>!r.done).map(r=>({...r,leadMinutes:next.leadMinutes,alerted:null})):[])]);
+    studyCollege();render();
+  });
+}
+let academicStart='',academicEnd='';
+function studyCollege(){
+  studyFrame('Minha faculdade');
+  const record=studyProfile();
+  const header=tile(dlg,'<h2>'+esc(record?.institution||'Configure sua faculdade')+'</h2><p>'+
+    esc([record?.course,record?.modality].filter(Boolean).join(' · ')||'Adicione instituição, curso e links para centralizar seu calendário.')+'</p>','study-college-bio');
+  add(header,'Configurar faculdade e avisos',studyCollegeSettings);
+  const links=document.createElement('div');
+  links.className='study-actions';
+  add(links,'Acessar AVA ↗',()=>openAcademicLink(record?.avaUrl||legacyAvaUrl));
+  add(links,record?.portalUrl?'Portal do aluno ↗':'Configurar portal do aluno',()=>openAcademicLink(record?.portalUrl));
+  dlg.append(links);
+  studySection(dlg,'Calendário acadêmico');
+  const range=document.createElement('div');
+  range.className='study-form study-filter';
+  range.append(field('begin','Desde',academicStart,'date'),field('end','Até',academicEnd,'date'));
+  range.onchange=()=>{
+    const [start,end]=range.querySelectorAll('input');
+    academicStart=start.value;academicEnd=end.value;studyCollege();
+  };
+  dlg.append(range);
+  const events=academicEvents().filter(r=>(r.avaEnd||r.date)>=(academicStart||today())&&(!academicEnd||r.date<=academicEnd));
+  if(!events.length)tile(dlg,'<p>Nenhum compromisso no período.</p>','study-empty');
+  for(const r of events)studyRow(dlg,folderGlyph('calendar'),title(r),academicDate(r),()=>edit('reminder',r));
+  const importer=tile(dlg,'<h3>Importação do calendário</h3><p>'+
+    esc(localStorage.getItem('avaLast')?'Última atualização · '+localStorage.getItem('avaLast'):'Calendário ainda não importado.')+'</p>','study-college-bio');
+  if(avaStatus){
+    const result=document.createElement('p');
+    result.setAttribute('role','status');result.textContent=avaStatus;importer.append(result);
+  }
+  const file=document.createElement('input');
+  file.type='file';file.accept='.ics,text/calendar';file.hidden=true;
+  file.onchange=act(async()=>{
+    if(!file.files[0])return;
+    await importAva(await file.files[0].text());
+    studyCollege();
+  });
+  importer.append(file);
+  add(importer,'Importar calendário (.ics)',()=>file.click(),'primary');
+  if(localStorage.getItem(avaKey))add(importer,'Sincronizar calendário',async()=>{await syncAva();studyCollege()});
+  studyAssessmentList(dlg,active('assessment'),()=>studyAssessment({},studyCollege),studyCollege);
+}
+function studyAssessmentList(root,records,create,returnTo=null){
+  studySection(root,'Avaliações','+ Nova',create);
+  if(!records.length)tile(root,'<p>Nenhuma avaliação registrada.</p>','study-empty');
+  for(const r of [...records].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||studyOrder(a,b)))studyRow(root,folderGlyph('checklist'),title(r),
+    r.score+' / '+r.maxScore+(r.date?' · '+shortDate(r.date):''),()=>studyAssessment(r,returnTo));
+}
+function studyAssessment(record={},returnTo=null){
+  const finished=()=>{if(returnTo)returnTo();else{dlg.close();render()}};
+  studyFrame(record.id?'Editar avaliação':'Nova avaliação',finished);
+  const form=document.createElement('form');
+  form.className='study-form';
+  studyLocation(form,record);
+  form.append(field('title','Título',record.title),field('date','Data',record.date||today(),'date'),
+    field('score','Nota obtida',record.score,'number'),field('maxScore','Nota máxima',record.maxScore,'number'),
+    field('body','Observações',record.body,'textarea'));
+  for(const key of ['title','date','score','maxScore'])form.elements[key].required=true;
+  for(const key of ['score','maxScore'])Object.assign(form.elements[key],{step:'any',min:0});
+  studyForm(form,async()=>{
+    const values=Object.fromEntries(new FormData(form));
+    const score=Number(values.score),maxScore=Number(values.maxScore);
+    if(!values.title.trim()||!(maxScore>0)||score<0||score>maxScore)throw Error('Informe um título e uma nota entre zero e a nota máxima.');
+    await save({...record,...values,score,maxScore,id:record.id||uid(),type:'assessment',created:record.created||Date.now()});
+    finished();
+  });
+  if(record.id)add(form,'Excluir avaliação',async()=>{
+    if(!await hikkiConfirm('Mover esta avaliação para a lixeira?'))return;
+    await save({...get(record.id),deleted:true});finished();
+  },'danger');
 }
 function globalSearch(){
   settingsFrame('Pesquisa global',()=>dlg.close());
@@ -2954,7 +3609,7 @@ function globalSearch(){
   const results=document.createElement('div');
   results.className='global-results';
   dlg.append(filter,results);
-  const areas=[[],['note','folder'],['diary'],['reminder'],['subject','unit','topic','flash','session']];
+  const areas=[[],['note','folder'],['diary'],['reminder'],['subject','unit','topic','flash','session','college','material','assessment']];
   let scope=0;
   const update=()=>{
     filter.replaceChildren();
@@ -3008,7 +3663,7 @@ if(b.diaryFeelings!==undefined){
 }
 await write([...items,...labels,...feelings]);dlg.close();render();hikkiAlert('Backup restaurado com sucesso: '+items.length+' registro(s).')}
 async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')}function lock(){main.classList.remove('notes-space','diary-space');clearCalendarUrls();privateView=false;areaGranted=false;locked=true;main.dataset.tab='0';dlg.close();$('#nav').replaceChildren();main.innerHTML='<h1>Hikki Notes</h1><p>Digite seu PIN</p>';const i=document.createElement('input');i.type='password';main.append(i);add(main,'Desbloquear',async()=>{if(await hash(i.value)===localStorage.getItem('pin')){grantPinSession();locked=false;render();openNotificationMatch();openLinkedNote()}else hikkiAlert('PIN incorreto')},'primary')}
-function updateClock(){const e=$('#studyElapsed'),start=Number(localStorage.getItem('studyStart'));if(e&&start){const n=Math.max(0,Math.floor(((Number(localStorage.getItem('studyPaused'))||Date.now())-start)/1000));e.textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':')}}setInterval(updateClock,1000);function notificationPayload(r){const linked=get(r.link);
+setInterval(updateClock,1000);function notificationPayload(r){const linked=get(r.link);
 const linkedArea=({note:1,diary:2,subject:4,unit:4,topic:4,flash:4})[linked?.type];
 const visible=r.notificationPrivacy==='public'&&!r.privateReminder&&!areaNeedsPin(3)&&!areaNeedsPin(linkedArea)&&!pinAreas().includes('all');return [visible?(r.title||'Lembrete'):'Hikki Notes',{body:visible?(r.notificationMessage||r.body||'Você tem um lembrete pendente.'):'Você tem um lembrete pendente. Abra o aplicativo para visualizar.',tag:r.id,icon:'./icon-192.png',timestamp:Date.now(),...(linked?.type==='note'&&!r.privateReminder?{data:{noteReminder:r.id}}:{})}]}let checkingAlerts=false;
 async function checkAlerts(){
@@ -3161,7 +3816,7 @@ function organizeSettings(){
 function trashPage(area=0){
   settingsFrame('Lixeira',settings);
   const typeByArea=[
-    [],['note','folder'],['diary'],['reminder'],['subject','unit','topic','flash','session']
+    [],['note','folder'],['diary'],['reminder'],['subject','unit','topic','flash','session','college','material','assessment']
   ];
   segmented(dlg,[[0,'Todos'],...tabs.slice(1).map((label,i)=>[i+1,label])],area,trashPage);
   const deleted=rows.filter(r=>r.deleted&&r.type!=='noteLabel'&&r.type!=='diaryFeeling'&&recordVisible(r)&&(!area||typeByArea[area].includes(r.type)));
@@ -3200,7 +3855,7 @@ function notificationIcon(r){
   if(r.id?.startsWith('football-'))return 'ic_stat_sports';
   const type=get(r.link)?.type;
   if(type==='diary')return 'ic_stat_diary';
-  if(['subject','unit','topic','flash','session'].includes(type)||r.source==='ava')return 'ic_stat_study';
+  if(['subject','unit','topic','flash','session','college','material','assessment'].includes(type)||r.source==='ava')return 'ic_stat_study';
   return 'ic_stat_reminder';
 }
 function nativeAlerts(){return window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins.LocalNotifications:null}
@@ -3267,7 +3922,7 @@ function removePin(){askAreaPin(async()=>{if(!await hikkiConfirm('Remover a prot
 var privateView=false,areaGranted=false;
 function pinAreas(){if(!localStorage.getItem('pin'))return [];try{return JSON.parse(localStorage.getItem('pinAreas')||'["all"]')}catch{return ['all']}}
 function areaNeedsPin(i){return pinAreas().includes(String(i))}
-function recordVisible(r){if(r.privateReminder)return !locked&&tab===3&&privateView&&(!areaNeedsPin(3)||areaGranted);const i=({note:1,noteLabel:1,folder:1,diary:2,diaryFeeling:2,reminder:3,subject:4,unit:4,topic:4,flash:4,session:4})[r.type];return !areaNeedsPin(i)||(tab===i&&(areaGranted||pinSession()))}
+function recordVisible(r){if(r.privateReminder)return !locked&&tab===3&&privateView&&(!areaNeedsPin(3)||areaGranted);const i=({note:1,noteLabel:1,folder:1,diary:2,diaryFeeling:2,reminder:3,subject:4,unit:4,topic:4,flash:4,session:4,college:4,material:4,assessment:4})[r.type];return !areaNeedsPin(i)||(tab===i&&(areaGranted||pinSession()))}
 function askAreaPin(done,required=false){const d=document.createElement('dialog');d.className='hikki-message';const h=document.createElement('h2');h.textContent='Área protegida';const i=document.createElement('input');i.type='password';i.placeholder='Digite seu PIN';d.append(h,i);add(d,'Desbloquear',async()=>{if(await hash(i.value)!==localStorage.getItem('pin'))return hikkiAlert('PIN incorreto');grantPinSession();d.close();await done()},'primary');if(!required)add(d,'Cancelar',()=>d.close());else d.addEventListener('cancel',e=>e.preventDefault());document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal()}
 function areaGate(){clearCalendarUrls();main.replaceChildren();heading('Área protegida','Informe seu PIN para continuar.');add(main,'Desbloquear',()=>askAreaPin(()=>{areaGranted=true;render();openNotificationMatch();openLinkedNote()}),'primary');add(main,'Voltar ao início',()=>go(0))}
 function showPinAreas(){resetDialog();const h=document.createElement('h2');h.textContent='Áreas protegidas';dlg.append(h);const fields=[];for(const [v,t] of [['all','Aplicativo inteiro'],['1','Notas'],['2','Diário'],['3','Lembretes'],['4','Estudos'],['private','Lembretes privados']]){const l=field(v,t,pinAreas().includes(v),'checkbox');l.className='pin-area-row';const input=l.querySelector('input');fields.push(input);input.onchange=()=>{if(input.checked){if(v==='all')fields.forEach(x=>{if(x!==input)x.checked=false});else fields[0].checked=false}};dlg.append(l)}add(dlg,'Salvar preferências',()=>{const values=fields.filter(i=>i.checked).map(i=>i.name);localStorage.setItem('pinAreas',JSON.stringify(values.includes('all')?['all']:values));syncNativeAlerts().catch(console.warn);areaGranted=false;privateView=false;dlg.close();go(0);if(values.includes('all')&&!pinSession())lock()},'primary');add(dlg,'Cancelar',()=>{dlg.close();settings()})}
@@ -3284,7 +3939,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(pinMinu
 
 function hikkiConfirm(message){return new Promise(resolve=>{const d=document.createElement('dialog');d.className='hikki-message';const h=document.createElement('h2');h.textContent='Confirmar ação';const p=document.createElement('p');p.textContent=message;d.append(h,p);let yes=false;add(d,'Confirmar',()=>{yes=true;d.close()},'primary');add(d,'Cancelar',()=>d.close());document.body.append(d);d.addEventListener('close',()=>{d.remove();resolve(yes)},{once:true});d.showModal()})}
 
-function topicCard(r){const c=card('');c.classList.add('study-topic');const top=document.createElement('div');top.className='study-topic-top';c.append(top);const open=button(title(r),()=>edit('topic',r),'study-topic-title');top.append(open);const menu=document.createElement('details');menu.className='study-topic-menu';const summary=document.createElement('summary');summary.textContent='⋯';summary.setAttribute('aria-label','Opções do conteúdo');menu.append(summary);top.append(menu);const actions=document.createElement('div');actions.className='study-topic-actions';menu.append(actions);add(actions,r.done?'Marcar não estudado':'Marcar estudado',async()=>{await save({...get(r.id),done:!r.done,studyStatus:r.done?'new':'learned'});render()});add(actions,'Criar lembrete',()=>edit('reminder',{link:r.id,date:today(),title:title(r)}));add(actions,'Criar flashcard',()=>edit('flash',{parent:r.id}));add(actions,'Mover para lixeira',async()=>{if(await hikkiConfirm('Mover este conteúdo para a lixeira?')){await save({...get(r.id),deleted:true});render()}},'danger');const flashes=active('flash').filter(x=>x.parent===r.id);const meta=document.createElement('small');meta.textContent=(({new:'Não iniciado',studying:'Estudando',review:'Precisa de revisão',learned:'Aprendido'})[r.studyStatus]||(r.done?'Aprendido':'Não iniciado'))+' · '+flashes.length+' flashcard(s)';c.append(meta);if(flashes.length){const group=document.createElement('details');group.className='study-flash-group';const label=document.createElement('summary');label.textContent='Flashcards';group.append(label);flashes.forEach(x=>add(group,title(x),()=>edit('flash',x)));c.append(group)}}
+function topicCard(r){const c=card('');c.classList.add('study-topic');const top=document.createElement('div');top.className='study-topic-top';c.append(top);const open=button(title(r),()=>edit('topic',r),'study-topic-title');top.append(open);const menu=document.createElement('details');menu.className='study-topic-menu';const summary=document.createElement('summary');summary.textContent='⋯';summary.setAttribute('aria-label','Opções do conteúdo');menu.append(summary);top.append(menu);const actions=document.createElement('div');actions.className='study-topic-actions';menu.append(actions);add(actions,r.done?'Marcar não estudado':'Marcar estudado',async()=>{await save({...get(r.id),done:!r.done,studyStatus:r.done?'new':'learned'});render()});add(actions,'Criar lembrete',()=>edit('reminder',{link:r.id,date:today(),title:title(r)}));add(actions,'Criar flashcard',()=>edit('flash',{parent:r.id}));add(actions,'Mover para lixeira',async()=>{if(await hikkiConfirm('Mover este conteúdo para a lixeira?')){await save({...get(r.id),deleted:true});render()}},'danger');const flashes=active('flash').filter(x=>x.parent===r.id);const meta=document.createElement('small');meta.dataset.studyStatus=r.studyStatus||(r.done?'learned':'new');meta.textContent=(({new:'Não iniciado',studying:'Estudando',review:'Precisa de revisão',learned:'Aprendido'})[r.studyStatus]||(r.done?'Aprendido':'Não iniciado'))+' · '+flashes.length+' flashcard(s)';c.append(meta);if(flashes.length){const group=document.createElement('details');group.className='study-flash-group';const label=document.createElement('summary');label.textContent='Flashcards';group.append(label);flashes.forEach(x=>add(group,title(x),()=>edit('flash',x)));c.append(group)}}
 function unitTrash(id){resetDialog();const h=document.createElement('h2');h.textContent='Lixeira da unidade';dlg.append(h);const items=rows.filter(r=>r.type==='topic'&&r.parent===id&&r.deleted&&recordVisible(r));if(!items.length){const p=document.createElement('p');p.textContent='Nenhum conteúdo na lixeira.';dlg.append(p)}for(const r of items)add(dlg,'Restaurar: '+title(r),async()=>{await save({...get(r.id),deleted:false});unitTrash(id);render()});add(dlg,'Fechar',()=>dlg.close());if(!dlg.open)dlg.showModal()}
 
 function teamAutoTick(){if(document.hidden||locked||teamBusy||dlg.open||!document.querySelector('.team-panel')&&tab===3)return;const cache=teamCache(),now=Date.now();const live=tab===3&&teamExpanded&&(cache.games||[]).some(g=>g.status==='LIVE'||g.status==='NS'&&now>=Date.parse(g.date)-60000&&now<Date.parse(g.date)+3*3600000);const interval=live?60000:86400000;if(now-Math.max(cache.at||0,teamAttempt)<interval)return;teamSync(true).catch(e=>console.warn('Meu Time:',e.message))}setInterval(teamAutoTick,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){teamAutoTick();openNotificationMatch();syncNativeAlerts().catch(console.warn)}});
