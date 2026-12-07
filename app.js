@@ -20,7 +20,7 @@ const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const es
     tx.onabort=()=>reject(conflict?Error('Já existe um registro nessa data. Abra-o para complementar.'):tx.error);
   });
   await load();
-}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor','reminder-screen','study-screen');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
+}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor','reminder-screen','study-screen','home-dialog','global-search-screen');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
   const value=String(text||'').trim();
   if(value.length<=limit)return value;
   const prefix=value.slice(0,limit+1);
@@ -100,54 +100,140 @@ const homeSections={
   study:'Continue aprendendo',notes:'Notas recentes',team:'Meu Time',favorites:'Notas favoritas',
   studySummary:'Resumo de estudos',pending:'Lembretes pendentes'
 };
-function homePreferences(){
-  let stored;
-  try{stored=JSON.parse(localStorage.getItem('hikkiHomeLayout'))}catch{}
-  const defaults=Object.keys(homeSections);
-  const order=Array.isArray(stored?.order)?stored.order.filter(id=>defaults.includes(id)):[];
+const homeModules=Object.keys(homeSections);
+const homeQuick={
+  note:[1,'Nova nota',()=>homeAction(1,noteCreation)],
+  diary:[2,'Diário',()=>homeAction(2,()=>{
+    const entry=diaryEntries(today())[0];
+    if(entry)diaryReader(entry.id);else openDiary(today());
+  })],
+  reminder:[3,'Lembrete',()=>homeAction(3,()=>newReminder(today()))],
+  study:[4,'Estudar',()=>homeAction(4,studyTimer)],
+  flash:[4,'Flashcards',()=>homeAction(4,()=>studyFlashcards())],
+  calendar:[3,'Calendário',()=>homeAppointments()],
+  favorites:[1,'Favoritos',()=>homeNotes(true)],
+  team:[3,'Meu Time',()=>homeTeamAction()]
+};
+const homePreferenceKey='hikkiHomeLayout';
+const homeDefaults=()=>({order:[...homeModules],hidden:homeModules.slice(6),quick:Object.keys(homeQuick).slice(0,4)});
+function normalizeHome(stored){
+  const defaults=homeDefaults();
+  const valid=(value,keys,fallback)=>Array.isArray(value)?[...new Set(value.filter(id=>keys.includes(id)))]:fallback;
   return {
-    order:[...new Set([...order,...defaults])],
-    hidden:Array.isArray(stored?.hidden)?stored.hidden:defaults.slice(6)
+    order:[...new Set([...valid(stored?.order,homeModules,[]),...defaults.order])],
+    hidden:valid(stored?.hidden,homeModules,defaults.hidden),
+    quick:valid(stored?.quick,Object.keys(homeQuick),defaults.quick).slice(0,4)
   };
 }
-function personalizeHome(back){
-  const prefs=homePreferences();
+function homePreferences(){
+  let stored;
+  try{stored=JSON.parse(localStorage.getItem(homePreferenceKey))}catch{}
+  return normalizeHome(stored);
+}
+function homeAction(area,run){
+  go(area);
+  if(areaNeedsPin(area)&&!areaGranted&&!pinSession()){
+    askAreaPin(()=>{areaGranted=true;render();run()});
+    return;
+  }
+  run();
+}
+function homeNotes(favorites){
+  homeAction(1,()=>{notesFilter=favorites?'Favoritos':'Recentes';noteTag='';render()});
+}
+function homeAppointments(pending=false){
+  homeAction(3,()=>{
+    if(pending)setReminderFilter('Pendentes');
+    else{
+      reminderMode='calendar';reminderMonth=new Date();reminderDay=today();render();
+    }
+  });
+}
+function personalizeHome(back=false,showQuick=false){
+  let draft=homePreferences();
+  let baseline=JSON.stringify(draft);
+  const leave=async()=>{
+    if(JSON.stringify(draft)!==baseline&&!await hikkiConfirm('Descartar as alterações da organização?'))return;
+    if(back)settings();else dlg.close();
+  };
+  settingsFrame(back?'Tela inicial':'Personalizar início',leave);
+  dlg.classList.add('home-dialog');
+  const form=document.createElement('div');
+  form.className='home-config';
+  dlg.append(form);
   const draw=()=>{
-    if(back)settingsFrame('Tela inicial',settings);
-    else settingsFrame('Personalizar início',()=>dlg.close());
+    form.replaceChildren();
     const list=document.createElement('div');
-    list.className='home-order';
-    dlg.append(list);
-    prefs.order.forEach((key,i)=>{
+    list.className='home-config-list';
+    const symbols=[0,3,2,4,1,3,1,4,3];
+    for(const [index,key] of draft.order.entries()){
       const row=document.createElement('div');
-      const option=field('home-'+key,homeSections[key],!prefs.hidden.includes(key),'checkbox');
-      option.querySelector('input').onchange=e=>{
-        prefs.hidden=prefs.hidden.filter(id=>id!==key);
-        if(!e.target.checked)prefs.hidden.push(key);
-        saveLayout();
+      row.className='home-config-row';
+      const label=field('home-'+key,homeSections[key],!draft.hidden.includes(key),'checkbox');
+      label.insertAdjacentHTML('afterbegin',tabIcon(symbols[homeModules.indexOf(key)]));
+      label.querySelector('input').onchange=event=>{
+        draft.hidden=draft.hidden.filter(id=>id!==key);
+        if(!event.target.checked)draft.hidden.push(key);
+        drawPreview();
       };
-      row.append(option);
-      for(const [step,label] of [[-1,'Subir'],[1,'Descer']]){
+      row.append(label);
+      appendMoves(row,draft.order,index,key,homeSections[key]);
+      list.append(row);
+    }
+    const preview=document.createElement('ol');
+    preview.className='home-order-preview';
+    const drawPreview=()=>{
+      preview.replaceChildren(...draft.order.filter(key=>!draft.hidden.includes(key)).map(key=>{
+        const li=document.createElement('li');li.textContent=homeSections[key];return li;
+      }));
+      if(!preview.children.length){const li=document.createElement('li');li.textContent='Nenhum módulo visível.';preview.append(li)}
+    };
+    const quick=document.createElement('details');
+    quick.open=showQuick;
+    quick.innerHTML='<summary>Atalhos do acesso rápido</summary><p>Escolha até quatro atalhos e ajuste sua ordem.</p>';
+    for(const key of [...draft.quick,...Object.keys(homeQuick).filter(id=>!draft.quick.includes(id))]){
+      const index=draft.quick.indexOf(key);
+      const row=document.createElement('div');
+      row.className='home-config-row';
+      const label=field('quick-'+key,homeQuick[key][1],index>=0,'checkbox');
+      const input=label.querySelector('input');
+      input.disabled=index<0&&draft.quick.length===4;
+      input.onchange=()=>{
+        showQuick=true;
+        draft.quick=input.checked?[...draft.quick,key]:draft.quick.filter(item=>item!==key);
+        draw();
+        form.querySelector('[name="quick-'+key+'"]')?.focus();
+      };
+      row.append(label);
+      if(index>=0)appendMoves(row,draft.quick,index,key,'atalho '+homeQuick[key][1],true);
+      quick.append(row);
+    }
+    function appendMoves(row,order,index,key,label,isQuick=false){
+      for(const [step,caption] of [[-1,'Subir'],[1,'Descer']]){
         const move=button(step<0?'↑':'↓',()=>{
-          [prefs.order[i],prefs.order[i+step]]=[prefs.order[i+step],prefs.order[i]];
-          saveLayout();
+          [order[index],order[index+step]]=[order[index+step],order[index]];
+          showQuick=isQuick||quick.open;
           draw();
-          dlg.querySelector('[data-move="'+key+'-'+step+'"]')?.focus();
+          form.querySelector('[data-home-move="'+(isQuick?'quick-':'')+key+'-'+step+'"]')?.focus();
         });
-        move.dataset.move=key+'-'+step;
-        move.setAttribute('aria-label',label+' '+homeSections[key]);
-        move.disabled=!prefs.order[i+step];
+        move.disabled=!order[index+step];
+        move.dataset.homeMove=(isQuick?'quick-':'')+key+'-'+step;
+        move.setAttribute('aria-label',caption+' '+label);
         row.append(move);
       }
-      list.append(row);
-    });
-    add(dlg,'Restaurar ordem padrão',()=>{
-      localStorage.removeItem('hikkiHomeLayout');
+    }
+    form.append(list,quick);
+    sectionHeader(form,'Prévia da organização');
+    drawPreview();
+    form.append(preview);
+    add(form,'Salvar organização',()=>{
+      localStorage.setItem(homePreferenceKey,JSON.stringify(draft));
+      baseline=JSON.stringify(draft);
       render();
-      personalizeHome(back);
-    });
+      if(back)settings();else dlg.close();
+    },'primary');
+    add(form,'Restaurar padrão',()=>{draft=homeDefaults();draw()});
   };
-  function saveLayout(){localStorage.setItem('hikkiHomeLayout',JSON.stringify(prefs));render()}
   draw();
 }
 function tile(parent,html,kind){
@@ -183,100 +269,230 @@ function enterStudy(record){
   render();
 }
 function openTeam(){
-  go(3);
-  if(areaNeedsPin(3)&&!pinSession()&&!areaGranted)return;
-  teamExpanded=true;
-  render();
-  main.querySelector('.team-panel')?.scrollIntoView({block:'start'});
+  homeAction(3,()=>{
+    teamExpanded=true;
+    render();
+    main.querySelector('.team-panel')?.scrollIntoView({block:'start'});
+  });
+}
+const homeSun={
+  morning:'<path d="M3 19h18M5 15h14M8 15a4 4 0 0 1 8 0m-4-11v5m-5.5.5L5 8m12.5 1.5L19 8"/>',
+  day:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+  night:'<path d="M20 15A8 8 0 0 1 9 4a9 9 0 1 0 11 11Zm-2-11v6m-3-3h6"/>'
+};
+function homeGreeting(now=new Date()){
+  const hour=now.getHours();
+  return hour>=5&&hour<12?['Bom dia','morning']:hour>=12&&hour<18?['Boa tarde','day']:['Boa noite','night'];
+}
+function homeUpdateGreeting(now=new Date()){
+  const hero=main.querySelector('.home-greeting-new');
+  if(!hero)return;
+  const [message,light]=homeGreeting(now);
+  const stamp=date(now)+'-'+light;
+  if(hero.dataset.stamp===stamp)return;
+  hero.dataset.stamp=stamp;
+  hero.innerHTML='<div><p>'+esc(now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))+
+    '</p><h1>'+message+'.</h1><small>Seu espaço, seu tempo.</small></div><span class="home-light" data-light="'+light+'">'+
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+homeSun[light]+'</svg></span>';
+}
+function homeTeamInfo(){
+  const cache=teamCache();
+  const id=localStorage.getItem('hikkiEspnTeamId');
+  if(!id)return null;
+  if(String(cache.team?.id)===id&&cache.team.name)return cache.team;
+  for(const game of cache.games||[]){
+    if(String(game.homeId)===id)return {name:game.home,crest:game.homeLogo};
+    if(String(game.awayId)===id)return {name:game.away,crest:game.awayLogo};
+  }
+  return null;
+}
+function homeTeamAction(){
+  if(localStorage.getItem('hikkiEspnTeamId'))openTeam();
+  else homeAction(3,teamSettings);
+}
+function homeEvents(){
+  if(areaNeedsPin(3))return [];
+  const reminders=active('reminder').filter(upcoming);
+  const games=(teamCache().games||[]).filter(g=>g.status==='NS'&&Date.parse(g.date)>Date.now()&&/^espn-\d+$/.test(g.id));
+  const gamesById=new Map(games.map(g=>['football-'+g.id,g]));
+  return [
+    ...reminders.filter(r=>!gamesById.has(r.id)).map(r=>({id:r.id,date:r.date,time:r.time,
+      title:title(r),meta:(r.source==='ava'?'Faculdade':'Lembrete')+' · '+(r.source==='ava'?academicDate(r):reminderDate(r)),
+      tone:r.source==='ava'?4:r.id.startsWith('football-')?5:3,open:()=>homeAction(3,()=>edit('reminder',r))})),
+    ...[...gamesById.values()].map(g=>{
+      const when=new Date(g.date);
+      const time=when.toTimeString().slice(0,5);
+      return {id:g.id,date:date(when),time,title:g.home+' × '+g.away,meta:'Meu Time · '+time,tone:5,
+        open:()=>homeAction(3,()=>{pendingMatch=g.id.slice(5);openNotificationMatch()})};
+    })
+  ].sort((a,b)=>reminderOrder(a,b));
+}
+function homeProtected(area,index,label){
+  if(!areaNeedsPin(index))return false;
+  const box=tile(area,'<p>Conteúdo protegido por PIN.</p>','home-empty');
+  add(box,label,()=>homeAction(index,()=>{}),'tile-action');
+  return true;
 }
 function homeView(){
   main.replaceChildren();
-  const hour=new Date().getHours();
-  const greeting=hour<6||hour>=18?'Boa noite':hour<12?'Bom dia':'Boa tarde';
   const hero=document.createElement('section');
-  hero.className='space-greeting';
-  hero.innerHTML='<div><p>'+esc(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))+
-    '</p><h1>'+greeting+'.</h1><small>Seu espaço, seu tempo.</small></div><span aria-hidden="true">'+(hour<6||hour>=18?'☾':hour<12?'◒':'☀')+'</span>';
+  hero.className='home-greeting-new';
   main.append(hero);
-  add(main,'⌕ Pesquisar no seu espaço...',globalSearch,'home-search');
+  homeUpdateGreeting();
+  const toolbar=document.createElement('div');
+  toolbar.className='home-toolbar';
+  add(toolbar,'⌕  Pesquisar no seu espaço…',()=>globalSearch(),'home-search');
+  add(toolbar,'Personalizar início',()=>personalizeHome(),'home-personalize');
+  main.append(toolbar);
   const prefs=homePreferences();
   for(const key of prefs.order){
     if(prefs.hidden.includes(key))continue;
     const area=document.createElement('section');
     area.className='home-section home-section-'+key;
     main.append(area);
-    if(key==='quick'){
-      sectionHeader(area,homeSections[key],'Personalizar',()=>personalizeHome(false));
-      const grid=document.createElement('div');
-      grid.className='quick-grid';
-      for(const [index,label,run] of [
-        [1,'Nova nota',()=>{go(1);if(recordVisible({type:'note'}))edit('note')}],
-        [2,'Diário',()=>{go(2);if(recordVisible({type:'diary'}))openDiary(today())}],
-        [3,'Lembrete',()=>{go(3);if(recordVisible({type:'reminder'}))edit('reminder',{date:today()})}],
-        [4,'Estudar',()=>enterStudy(lastSubject())]
-      ]){
-        const item=button('',run,'quick-action tone-'+index);
-        item.innerHTML='<span>'+tabIcon(index)+'</span>'+label;
-        grid.append(item);
-      }
-      area.append(grid);
-    }
-    if(key==='appointments'||key==='pending'){
-      sectionHeader(area,homeSections[key],'Ver todos',()=>go(3));
-      const reminders=active('reminder').filter(r=>key==='appointments'?upcoming(r):!r.done&&!r.id.startsWith('football-'))
-        .sort((a,b)=>(a.date+' '+(a.time||'')).localeCompare(b.date+' '+(b.time||'')));
-      const box=tile(area,'','agenda-preview');
-      for(const r of reminders.slice(0,3)){
-        const row=button('',()=>edit('reminder',r),'agenda-row');
-        row.innerHTML='<span class="date-chip"><strong>'+esc(r.date?.slice(-2)||'—')+'</strong><small>'+
-          esc(r.date?shortDate(r.date,{month:'short'}):'')+'</small></span><span><strong>'+esc(title(r))+
-          '</strong><small>'+esc((r.source==='ava'?'Unigrande · ':'')+reminderDate(r))+'</small></span><span aria-hidden="true">›</span>';
-        box.append(row);
-      }
-      if(!reminders.length)box.textContent='Nenhum compromisso agendado.';
-    }
-    if(key==='diary'){
-      const entry=diaryEntries(today())[0];
-      const box=tile(area,'<div class="tile-label">'+tabIcon(2)+' Meu diário</div><h2>'+
-        esc(entry?title(entry):'Como foi seu dia?')+'</h2><p>'+esc(entry?shortPreview(entry.body,115):'Guarde um momento que vale lembrar.')+'</p>','tone-2');
-      if(!areaNeedsPin(2))add(box,entry?'✎ Complementar':'✎ Escrever',()=>openDiary(today()),'tile-action');
-      add(box,'Meu diário ›',()=>go(2),'tile-action quiet');
-    }
-    if(key==='study'||key==='studySummary'){
-      const record=lastSubject();
-      const box=tile(area,'<div class="tile-label">'+tabIcon(4)+' '+homeSections[key]+'</div><h2>'+
-        esc(record?title(record):'Aprenda no seu próprio ritmo.')+'</h2>','tone-4');
-      studyResume(box,record);
-      if(key==='studySummary'){
-        const minutes=active('session').filter(x=>x.date>=shift(today(),-6)&&x.date<=today()).reduce((sum,x)=>sum+(Number(x.minutes)||0),0);
-        const info=document.createElement('p');
-        info.textContent=minutes+' min estudados nos últimos sete dias';
-        box.append(info);
-      }
-      add(box,record?'Continuar estudo ›':'Minhas matérias ›',()=>enterStudy(record),'tile-action');
-    }
-    if(key==='notes'||key==='favorites'){
-      sectionHeader(area,homeSections[key],'Ver todas',()=>{notesFilter=key==='favorites'?'Favoritos':'Todos';go(1)});
-      const grid=document.createElement('div');
-      grid.className='home-notes';
-      for(const record of active('note').filter(r=>key!=='favorites'||r.favorite).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,2)){
-        const note=button('',()=>edit('note',record),'home-note');
-        note.innerHTML=tabIcon(1)+'<strong>'+esc(title(record))+'</strong><small>'+esc(shortPreview(record.body,80))+'</small>';
-        grid.append(note);
-      }
-      if(!grid.children.length)add(grid,'+ Nova nota',()=>{go(1);if(recordVisible({type:'note'}))edit('note')});
-      area.append(grid);
-    }
-    if(key==='team'){
-      const live=teamCache().games?.some(game=>game.status==='LIVE'&&liveFresh(game));
-      const entry=button('',openTeam,'team-home-entry');
-      entry.innerHTML='<span class="tile-label">Meu Time</span><strong>Palmeiras</strong><small>'+
-        (live?'Partida ao vivo':'Partidas, resultados e calendário')+'</small>';
-      area.append(entry);
-    }
+    homeRenderers[key](area,prefs);
   }
-  if(prefs.hidden.includes('quick'))add(main,'Personalizar início',()=>personalizeHome(false),'text-action');
 }
+const homeRenderers={
+  quick(area,prefs){
+    sectionHeader(area,homeSections.quick,'Editar atalhos',()=>personalizeHome(false,true));
+    const grid=document.createElement('div');
+    grid.className='quick-grid home-shortcuts';
+    for(const key of prefs.quick){
+      const [index,label,run]=homeQuick[key];
+      const item=button('',run,'quick-action tone-'+index);
+      item.innerHTML='<span>'+tabIcon(index)+'</span>'+label;
+      grid.append(item);
+    }
+    if(!prefs.quick.length)tile(area,'<p>Nenhum atalho selecionado.</p>','home-empty');
+    else area.append(grid);
+  },
+  appointments(area){
+    sectionHeader(area,homeSections.appointments,'Ver todos',()=>homeAppointments());
+    if(homeProtected(area,3,'Abrir lembretes'))return;
+    const events=homeEvents().slice(0,3);
+    for(const event of events){
+      const row=button('',event.open,'home-event tone-'+event.tone);
+      row.innerHTML='<span class="home-date-chip"><strong>'+esc(event.date.slice(-2))+'</strong><small>'+
+        esc(shortDate(event.date,{month:'short'}).replace('.',''))+'</small></span><span><strong>'+esc(event.title)+
+        '</strong><small>'+esc(event.meta)+'</small></span><span aria-hidden="true">›</span>';
+      area.append(row);
+    }
+    if(!events.length)tile(area,'<p>Nenhum compromisso agendado.</p>','home-empty');
+  },
+  pending(area){
+    sectionHeader(area,homeSections.pending,'Ver todos',()=>homeAppointments(true));
+    if(homeProtected(area,3,'Abrir lembretes'))return;
+    const count=active('reminder').filter(r=>!r.done&&!r.id.startsWith('football-')).length;
+    tile(area,'<p>'+count+' lembrete'+(count===1?' pendente':'s pendentes')+'</p>','home-empty tone-3');
+  },
+  diary(area){
+    if(homeProtected(area,2,'Abrir diário'))return;
+    const entry=diaryEntries(today())[0];
+    const box=tile(area,'<div class="home-module-label">'+tabIcon(2)+' Meu diário <small>Hoje</small></div><h2>'+
+      esc(entry?title(entry):'Como foi seu dia?')+'</h2><p>'+esc(entry?shortPreview(entry.body,105):'Guarde um momento que vale lembrar.')+'</p>','home-module tone-2');
+    if(entry){
+      for(const name of [entry.mood,...diaryFeelings(entry)].filter(Boolean)){
+        const chip=document.createElement('span');
+        chip.className='home-diary-chip';chip.textContent=name;box.append(chip);
+      }
+      add(box,'Ler',()=>diaryReader(entry.id),'tile-action');
+    }
+    add(box,entry?'Continuar escrevendo':'Escrever',()=>openDiary(today()),'tile-action');
+  },
+  study(area){
+    if(homeProtected(area,4,'Abrir estudos'))return;
+    const checkpoint=homeStudyTarget();
+    const box=tile(area,'<div class="home-module-label">'+tabIcon(4)+' Continue aprendendo</div><h2>'+
+      esc(checkpoint.course?title(checkpoint.course):'Aprenda no seu próprio ritmo.')+'</h2>','home-module tone-4');
+    studyResume(box,checkpoint.course);
+    if(checkpoint.topic)tile(box,'<small>Retomar · '+esc(title(checkpoint.topic))+'</small>','home-study-target');
+    if(checkpoint.review)tile(box,'<small>Retomar · Revisão de flashcards</small>','home-study-target');
+    add(box,checkpoint.course||checkpoint.review?'Continuar estudo ›':'Começar a estudar',()=>homeResumeStudy(checkpoint),'tile-action');
+  },
+  studySummary(area){
+    sectionHeader(area,homeSections.studySummary,'Histórico',()=>homeAction(4,studyHistory));
+    if(homeProtected(area,4,'Abrir estudos'))return;
+    const days=studyWeekDays();
+    const sessions=active('session').filter(r=>days.includes(r.date));
+    const box=tile(area,'<strong>'+esc(studyDuration(studyTotal(sessions)))+'</strong>','home-module tone-4');
+    studyGraph(box,sessions,days,true);
+  },
+  notes(area){homeNoteCards(area,false)},
+  favorites(area){homeNoteCards(area,true)},
+  team(area){
+    const team=homeTeamInfo();
+    const entry=button('',homeTeamAction,'home-team home-module tone-5');
+    entry.innerHTML='<div class="home-module-label">'+folderGlyph('trophy')+' Meu Time</div><span class="home-team-line">'+
+      '<span class="home-team-crest">'+folderGlyph('trophy')+'</span><span><strong>'+esc(team?.name||
+      (localStorage.getItem('hikkiEspnTeamId')?'Meu clube':'Configurar meu time'))+'</strong><small>Partidas, resultados e notícias</small></span><span aria-hidden="true">›</span></span>';
+    if(/^https:\/\/[^\s]+$/i.test(team?.crest||'')){
+      const img=document.createElement('img');img.alt='';img.loading='lazy';img.src=team.crest;
+      img.onerror=()=>img.remove();entry.querySelector('.home-team-crest').prepend(img);
+    }
+    area.append(entry);
+  }
+};
+function homeNoteCards(area,favorites){
+  sectionHeader(area,favorites?homeSections.favorites:homeSections.notes,'Ver todas',()=>homeNotes(favorites));
+  if(homeProtected(area,1,'Abrir notas'))return;
+  const list=active('note').filter(r=>!r.archived&&(!favorites||r.favorite))
+    .sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0)||a.id.localeCompare(b.id)).slice(0,2);
+  const grid=document.createElement('div');
+  grid.className='home-note-grid';
+  for(const r of list){
+    const [icon,color]=noteStyle[kindOf(r)];
+    const item=button('',()=>edit('note',r),'home-note-new tone-1');
+    item.style.setProperty('--note-mark',color);
+    item.innerHTML=folderGlyph(icon)+'<strong>'+esc(title(r))+'</strong><small>'+esc(shortPreview(r.body||r.tasks,84))+'</small>';
+    grid.append(item);
+  }
+  if(!list.length)tile(area,'<p>'+(favorites?'Nenhuma nota favorita.':'Nenhuma nota recente.')+'</p>','home-empty');
+  else area.append(grid);
+}
+const homeStudyKey='hikkiStudyCheckpoint';
+function rememberStudyPoint(kind,details){
+  if(tab===4)localStorage.setItem(homeStudyKey,JSON.stringify({kind,...details}));
+}
+function homeStudyTarget(){
+  if(areaNeedsPin(4))return {};
+  let point;
+  try{point=JSON.parse(localStorage.getItem(homeStudyKey))}catch{}
+  const course=studyItems('subject').find(r=>r.id===localStorage.getItem('lastStudySubject'));
+  const module=course&&rememberedUnit(course);
+  if(point?.kind==='review'){
+    const cards=(Array.isArray(point.ids)?point.ids:[]).map(get).filter(r=>r?.type==='flash'&&!r.deleted&&!hiddenByParent(r));
+    if(cards.length)return {course,review:cards};
+  }
+  const topic=point?.kind==='topic'&&module&&!unitComplete(module)&&studyItems('topic',module.id)
+    .find(r=>r.id===point.id&&!r.done&&r.studyStatus!=='learned');
+  const activity=module&&!unitComplete(module)&&(studyTasks(module).find(task=>!task.done&&point?.kind==='activity'&&point.id===module.id&&point.activity===task.id)||
+    studyTasks(module).find(task=>!task.done));
+  return {course,module,topic,activity};
+}
+function homeResumeStudy(target){
+  if(target.review)return homeAction(4,()=>studyReview(target.review,()=>studyFlashcards()));
+  if(!target.course)return homeAction(4,()=>{});
+  homeAction(4,()=>{
+    subject=target.course.id;
+    const module=target.module&&!unitComplete(target.module)?target.module:studyUnits(subject).find(r=>!unitComplete(r));
+    if(module)openStudyUnit(module);else render();
+    if(target.topic&&module?.id===target.topic.parent)edit('topic',target.topic);
+    else if(target.activity&&module?.id===target.module?.id){
+      const control=[...main.querySelectorAll('[data-study-activity]')].find(input=>input.dataset.studyActivity===target.activity.id);
+      control?.focus();
+      control?.scrollIntoView({block:'nearest'});
+    }
+  });
+}
+function homeRefresh(){
+  if(tab!==0||locked||dlg.open)return;
+  const hero=main.querySelector('.home-greeting-new');
+  if(hero?.dataset.stamp?.slice(0,10)!==today())render();
+  else homeUpdateGreeting();
+}
+setInterval(homeRefresh,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)homeRefresh()});
 function tabIcon(index){
   return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+icons[index]+'</svg>';
 }
@@ -563,7 +779,7 @@ function notesView(){
       main.append(bag);
     }
     const filtered=(notesFilter==='Favoritos'?all.filter(match):scoped).filter(record=>
-      (notesFilter!=='Recentes'||!record.pin)&&!!record.archived===(notesFilter==='Arquivo')&&(!noteTag||notesTags(record).includes(noteTag))&&
+      !!record.archived===(notesFilter==='Arquivo')&&(!noteTag||notesTags(record).includes(noteTag))&&
       (notesFilter!=='Fixados'||record.pin)&&(notesFilter!=='Favoritos'||record.favorite));
     const sort=localStorage.getItem('hikkiNotesSort');
     filtered.sort((a,b)=>sort==='title'?title(a).localeCompare(title(b),'pt-BR'):
@@ -1969,7 +2185,7 @@ add(dlg,'Salvar',async()=>{localStorage.removeItem('hikkiTeamKey');localStorage.
 function sportObservation(event){
   return event?.at?event.kind+' · partida '+event.matchId+' · '+new Date(event.at).toLocaleString('pt-BR'):'desconhecida';
 }
-function parseEspnGames(events,id){return events.flatMap(e=>{const c=e.competitions?.[0],h=c?.competitors?.find(x=>x.homeAway==='home'),a=c?.competitors?.find(x=>x.homeAway==='away');if(!h||!a||![h,a].some(x=>String(x.team?.id)===String(id))||!e.id||!Number.isFinite(Date.parse(e.date)))return [];const t=c.status?.type||e.status?.type||{},score=x=>x.score?.value??x.score?.displayValue??x.score??null;return [{id:'espn-'+e.id,date:e.date,status:/POSTPONED|CANCELED|CANCELLED|ABANDONED/i.test(t.name||'')?'OFF':t.state==='in'?'LIVE':t.completed?'FT':t.name==='STATUS_SCHEDULED'?(e.timeValid===false||c.timeValid===false?'TBD':'NS'):'TBD',home:h.team.displayName||h.team.name,away:a.team.displayName||a.team.name,league:e.league?.name||e.league?.displayName||e.leagues?.[0]?.name||e.season?.name||'Futebol',homeLogo:sportsCrest(h.team),awayLogo:sportsCrest(a.team),rawStatus:t.name||'',clock:c.status?.displayClock||e.status?.displayClock||'',detail:t.description||'',leagueId:e.league?.slug||'',goals:{home:score(h),away:score(a)}}]})}
+function parseEspnGames(events,id){return events.flatMap(e=>{const c=e.competitions?.[0],h=c?.competitors?.find(x=>x.homeAway==='home'),a=c?.competitors?.find(x=>x.homeAway==='away');if(!h||!a||![h,a].some(x=>String(x.team?.id)===String(id))||!e.id||!Number.isFinite(Date.parse(e.date)))return [];const t=c.status?.type||e.status?.type||{},score=x=>x.score?.value??x.score?.displayValue??x.score??null;return [{id:'espn-'+e.id,date:e.date,status:/POSTPONED|CANCELED|CANCELLED|ABANDONED/i.test(t.name||'')?'OFF':t.state==='in'?'LIVE':t.completed?'FT':t.name==='STATUS_SCHEDULED'?(e.timeValid===false||c.timeValid===false?'TBD':'NS'):'TBD',home:h.team.displayName||h.team.name,away:a.team.displayName||a.team.name,homeId:h.team.id,awayId:a.team.id,league:e.league?.name||e.league?.displayName||e.leagues?.[0]?.name||e.season?.name||'Futebol',homeLogo:sportsCrest(h.team),awayLogo:sportsCrest(a.team),rawStatus:t.name||'',clock:c.status?.displayClock||e.status?.displayClock||'',detail:t.description||'',leagueId:e.league?.slug||'',goals:{home:score(h),away:score(a)}}]})}
 async function teamSync(silent=false){if(teamBusy)return;teamBusy=true;teamError='';teamAttempt=Date.now();if(tab===3&&!dlg.open)render();try{await refreshSportsConfig();const savedId=localStorage.getItem('hikkiEspnTeamId');const list=savedId?null:await teamRequest('bra.1/teams?limit=100&lang=pt&region=br');const team=savedId?{id:savedId}:list.sports?.flatMap(s=>s.leagues||[]).flatMap(l=>l.teams||[]).map(x=>x.team).find(t=>/palmeiras/i.test(t.displayName||t.name||''));if(!team?.id)throw Error('Palmeiras não encontrado na ESPN.');localStorage.setItem('hikkiEspnTeamId',String(team.id));const base='all/teams/'+encodeURIComponent(team.id)+'/schedule?lang=pt&region=br';const espnDay=new Date().toISOString().slice(0,10).replaceAll('-','');
 const [future,past,history,scoreboard]=await Promise.allSettled([
   teamRequest(base+'&fixture=true'),teamRequest(base),teamRequest(base+'&fixture=false'),
@@ -1984,7 +2200,7 @@ for(const game of parsed){
   if((old?.status==='FT'||old?.status==='LIVE')&&['NS','TBD'].includes(game.status)&&old.date===game.date)continue;
   merged.set(game.id,game);
 }
-const clean=[...merged.values()].filter(g=>Date.parse(g.date)>Date.now()-30*86400000&&Date.parse(g.date)<Date.now()+90*86400000).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));if(localStorage.getItem('hikkiTeamAuto')==='1'){const changes=[];for(const g of clean){if(g.status!=='NS'){const old=rows.find(r=>r.id==='football-'+g.id);if(old&&!old.deleted&&!old.done&&['OFF','TBD'].includes(g.status)){changes.push({...old,done:true,teamSuspended:true,updated:Date.now()})}continue;}const at=new Date(+new Date(g.date)-Number(localStorage.getItem('hikkiTeamLead')||30)*60000);if(!Number.isFinite(+at)||+at<=Date.now())continue;const id='football-'+g.id;const old=rows.find(r=>r.id===id);if(old?.deleted||(old?.done&&!old.teamSuspended))continue;if(!old?.teamSuspended&&old?.date===at.getFullYear()+'-'+String(at.getMonth()+1).padStart(2,'0')+'-'+String(at.getDate()).padStart(2,'0')&&old?.time===String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0')&&old?.title===g.home+' × '+g.away)continue;const date=at.getFullYear()+'-'+String(at.getMonth()+1).padStart(2,'0')+'-'+String(at.getDate()).padStart(2,'0');const time=String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');changes.push({...old,id,type:'reminder',created:old?.created||Date.now(),updated:Date.now(),done:false,teamSuspended:false,title:g.home+' × '+g.away,body:g.league+' · Jogo às '+new Date(g.date).toLocaleString('pt-BR'),category:'Meu Time',date,time,repeat:'none',notificationPrivacy:'public',folderColor:'#91C9AA',folderIcon:'calendar'})}if(changes.length)await write(changes)}localStorage.setItem('hikkiTeamCache',JSON.stringify({games:clean,at:Date.now()}));if(!silent)hikkiAlert('Calendário sincronizado: '+clean.length+' partidas.')}catch(error){teamError='Não foi possível atualizar a ESPN. Confira a conexão e tente novamente.';if(!silent)throw error}finally{teamBusy=false;if(tab===3&&!dlg.open)render()}}
+const clean=[...merged.values()].filter(g=>Date.parse(g.date)>Date.now()-30*86400000&&Date.parse(g.date)<Date.now()+90*86400000).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));if(localStorage.getItem('hikkiTeamAuto')==='1'){const changes=[];for(const g of clean){if(g.status!=='NS'){const old=rows.find(r=>r.id==='football-'+g.id);if(old&&!old.deleted&&!old.done&&['OFF','TBD'].includes(g.status)){changes.push({...old,done:true,teamSuspended:true,updated:Date.now()})}continue;}const at=new Date(+new Date(g.date)-Number(localStorage.getItem('hikkiTeamLead')||30)*60000);if(!Number.isFinite(+at)||+at<=Date.now())continue;const id='football-'+g.id;const old=rows.find(r=>r.id===id);if(old?.deleted||(old?.done&&!old.teamSuspended))continue;if(!old?.teamSuspended&&old?.date===at.getFullYear()+'-'+String(at.getMonth()+1).padStart(2,'0')+'-'+String(at.getDate()).padStart(2,'0')&&old?.time===String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0')&&old?.title===g.home+' × '+g.away)continue;const date=at.getFullYear()+'-'+String(at.getMonth()+1).padStart(2,'0')+'-'+String(at.getDate()).padStart(2,'0');const time=String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');changes.push({...old,id,type:'reminder',created:old?.created||Date.now(),updated:Date.now(),done:false,teamSuspended:false,title:g.home+' × '+g.away,body:g.league+' · Jogo às '+new Date(g.date).toLocaleString('pt-BR'),category:'Meu Time',date,time,repeat:'none',notificationPrivacy:'public',folderColor:'#91C9AA',folderIcon:'calendar'})}if(changes.length)await write(changes)}localStorage.setItem('hikkiTeamCache',JSON.stringify({games:clean,at:Date.now(),team:{id:team.id,name:team.displayName||team.name||(String(teamCache().team?.id)===String(team.id)?teamCache().team.name:undefined),crest:sportsCrest(team)}}));if(tab===0&&!dlg.open&&!locked)render();if(!silent)hikkiAlert('Calendário sincronizado: '+clean.length+' partidas.')}catch(error){teamError='Não foi possível atualizar a ESPN. Confira a conexão e tente novamente.';if(!silent)throw error}finally{teamBusy=false;if(tab===3&&!dlg.open)render()}}
 function liveFresh(game){
   return Number.isFinite(game.observedAt)&&Date.now()-game.observedAt<3*60_000;
 }
@@ -2377,7 +2593,7 @@ function reminderView(){
   main.append(metrics);
   const filters=document.createElement('div');
   filters.className='reminder-filters';
-  for(const label of ['Hoje','Próximos',...(reminderFilter==='Anteriores'?['Anteriores']:[]),'Concluídos']){
+  for(const label of ['Hoje','Próximos',...(['Anteriores','Pendentes'].includes(reminderFilter)?[reminderFilter]:[]),'Concluídos']){
     const filter=button(label,()=>setReminderFilter(label));
     filter.setAttribute('aria-pressed',String(!query.trim()&&reminderMode==='list'&&reminderFilter===label));
     filters.append(filter);
@@ -2388,7 +2604,7 @@ function reminderView(){
   else{
     const searching=!!query.trim();
     sectionHeader(main,searching?'Resultados em todos os lembretes':reminderFilter);
-    const list=all.filter(r=>searching?match(r):reminderFilter==='Favoritos'?r.favorite:reminderGroup(r)===reminderFilter);
+    const list=all.filter(r=>searching?match(r):reminderFilter==='Favoritos'?r.favorite:reminderFilter==='Pendentes'?!r.done:reminderGroup(r)===reminderFilter);
     if(!list.length)tile(main,'<p>'+(searching?'Nenhum lembrete corresponde à busca.':'Nenhum lembrete nesta visualização.')+'</p>','reminder-empty');
     list.forEach(r=>reminderCard(main,r));
   }
@@ -2668,7 +2884,10 @@ const editorHead=document.createElement('div');
 editorHead.className='screen-head';
 const h=document.createElement('h2');
 h.textContent=types[type];
-if(type==='topic')dlg.classList.add('study-screen');
+if(type==='topic'){
+  dlg.classList.add('study-screen');
+  if(initial.id)rememberStudyPoint('topic',{id:initial.id});
+}
 const editorStatus=document.createElement('small');
 editorStatus.setAttribute('role','status');
 editorStatus.textContent=get(r.id)?'Salvo':'';
@@ -2938,6 +3157,7 @@ function studyManage(type,parent){
 }
 let unitSection='overview';
 function openStudyUnit(record){
+  rememberStudyPoint('unit',{id:record.id});
   unit=record.id;
   unitSection='overview';
   localStorage.setItem('lastStudyUnit',record.id);
@@ -2963,7 +3183,9 @@ function studyPlans(module,box){
     const toggle=document.createElement('input');
     toggle.type='checkbox';
     toggle.checked=!!task.done;
+    toggle.dataset.studyActivity=task.id;
     toggle.onchange=act(async()=>{
+      rememberStudyPoint('activity',{id:module.id,activity:task.id});
       const current=get(module.id);
       await save({...current,studyTasks:studyTasks(current).map(entry=>entry.id===task.id?{...entry,done:toggle.checked}:entry)});
       render();
@@ -3395,7 +3617,8 @@ function studyFlashcards(context='',scope='all'){
 function studyReview(records,back,index=0,revealed=false){
   studyFrame('Revisão',back);
   dlg.append(progressMeter(index,records.length,'Cartões revisados'));
-  if(index>=records.length){tile(dlg,'<h2>Revisão concluída</h2><p>'+records.length+' cartão(ões) revisado(s).</p>','study-flashcard');add(dlg,'Voltar aos flashcards',back);return}
+  if(index>=records.length){rememberStudyPoint('review',{ids:[]});tile(dlg,'<h2>Revisão concluída</h2><p>'+records.length+' cartão(ões) revisado(s).</p>','study-flashcard');add(dlg,'Voltar aos flashcards',back);return}
+  rememberStudyPoint('review',{ids:records.slice(index).map(item=>item.id)});
   const record=get(records[index].id);
   const card=button('',()=>studyReview(records,back,index,!revealed),'study-flashcard');
   card.innerHTML='<small>'+(revealed?'RESPOSTA':'PERGUNTA')+'</small><strong>'+esc(revealed?record.body:title(record))+'</strong><small>Toque para virar o cartão</small>';
@@ -3599,43 +3822,102 @@ function studyAssessment(record={},returnTo=null){
     await save({...get(record.id),deleted:true});finished();
   },'danger');
 }
-function globalSearch(){
+function globalSearch(initial='',initialScope=0){
+  if(locked)return;
   settingsFrame('Pesquisa global',()=>dlg.close());
+  dlg.classList.add('global-search-screen');
+  const search=document.createElement('div');
+  search.className='global-search-field';
   const input=document.createElement('input');
+  input.type='search';
   input.placeholder='Pesquisar todos os registros';
   input.setAttribute('aria-label','Pesquisar todos os registros');
-  dlg.append(input);
+  input.value=typeof initial==='string'?initial:'';
+  const clear=button('×',()=>{input.value='';input.focus();schedule(true)});
+  clear.setAttribute('aria-label','Limpar pesquisa');
+  search.append(input,clear);
   const filter=document.createElement('div');
+  filter.className='global-search-filters';
   const results=document.createElement('div');
   results.className='global-results';
-  dlg.append(filter,results);
+  dlg.append(search,filter,results);
   const areas=[[],['note','folder'],['diary'],['reminder'],['subject','unit','topic','flash','session','college','material','assessment']];
-  let scope=0;
-  const update=()=>{
+  const labels=['Tudo','Notas','Diário','Lembretes','Estudos'];
+  let scope=initialScope,timer=null;
+  function drawFilters(){
     filter.replaceChildren();
-    segmented(filter,[[0,'Tudo'],...tabs.slice(1).map((label,i)=>[i+1,label])],scope,value=>{scope=value;update()});
-    results.replaceChildren();
-    if(!input.value.trim())return;
-    const matchesQuery=rows.filter(r=>!r.deleted&&!hiddenByParent(r)&&recordVisible(r)&&!r.privateReminder&&matches(r,input.value));
-    let count=0;
-    for(const [j,kinds] of areas.entries()){
-      if(!j||scope&&j!==scope)continue;
-      const records=matchesQuery.filter(r=>kinds.includes(r.type));
-      if(!records.length)continue;
-      sectionHeader(results,tabs[j]);
-      for(const r of records){
-        const row=button('',()=>{dlg.close();edit(r.type,r)},'search-result');
-        row.innerHTML=tabIcon(j)+'<span><strong>'+esc(title(r))+'</strong><small>'+
-          esc(shortPreview(r.body,95))+'</small></span><span>›</span>';
-        results.append(row);
-        count++;
-      }
-    }
-    if(!count)results.textContent='Nenhum registro encontrado.';
+    segmented(filter,labels.map((label,index)=>[index,label]),scope,value=>{
+      scope=value;drawFilters();schedule(true);
+      filter.querySelector('[aria-pressed="true"]')?.focus();
+    });
+  }
+  const allowed=r=>{
+    if(locked||!r||r.deleted||r.archived||hiddenByParent(r)||r.privateReminder||!recordVisible(r))return false;
+    for(let parent=get(r.parent);parent;parent=get(parent.parent))if(parent.archived)return false;
+    return true;
   };
-  input.oninput=update;
+  function open(r){
+    if(!allowed(get(r.id)))return schedule(true);
+    const from=input.value;
+    const original=search;
+    function returnToSearch(){
+      if(dlg.open&&dlg.contains(original))return;
+      dlg.removeEventListener('close',returnToSearch);
+      if(!locked&&!dlg.open)globalSearch(from,scope);
+    }
+    if(r.type==='material')studyMaterialEditor(get(r.parent),r);
+    else if(r.type==='college')studyCollege();
+    else if(r.type==='assessment')studyAssessment(r);
+    else edit(r.type,r);
+    if(dlg.open&&!dlg.contains(original))dlg.addEventListener('close',returnToSearch);
+  }
+  function update(){
+    if(!dlg.open||!dlg.contains(search))return;
+    clear.hidden=!input.value;
+    results.replaceChildren();
+    const words=normalizeSearch(input.value).trim().split(/\s+/).filter(Boolean);
+    if(!words.length){tile(results,'<p>Pesquise títulos, conteúdos ou etiquetas do seu espaço.</p>','home-empty');return}
+    const groups=new Map();
+    const typesByArea=new Map(areas.flatMap((kinds,index)=>kinds.map(kind=>[kind,index])));
+    for(const r of rows){
+      const group=typesByArea.get(r.type);
+      if(!group||scope&&group!==scope||!allowed(r))continue;
+      const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,r.institution,r.course,
+        r.notificationMessage,r.description,r.url,...(Array.isArray(r.tags)?r.tags:[]),...(Array.isArray(r.moodTags)?r.moodTags:[]),
+        ...studyTasks(r).map(task=>task.title)].join(' '));
+      if(!words.every(word=>hay.includes(word)))continue;
+      if(!groups.has(group))groups.set(group,[]);
+      groups.get(group).push(r);
+    }
+    for(const [j,records] of [...groups].sort((a,b)=>a[0]-b[0])){
+      sectionHeader(results,labels[j]);
+      const group=document.createElement('div');
+      group.className='global-result-group';
+      results.append(group);
+      let shown=0;
+      function drawMore(){
+        group.querySelector('.search-more')?.remove();
+        for(const r of records.slice(shown,shown+20)){
+          const row=button('',()=>open(r),'search-result tone-'+j);
+          row.innerHTML=tabIcon(j)+'<span><strong>'+esc(title(r))+'</strong><small>'+
+            esc(shortPreview(r.body||r.description||r.category||(r.tags||[]).join(' · ')||types[r.type],95))+'</small></span><span aria-hidden="true">›</span>';
+          group.append(row);
+        }
+        shown+=20;
+        if(shown<records.length)add(group,'Mostrar mais em '+labels[j],drawMore,'search-more');
+      }
+      drawMore();
+    }
+    if(!groups.size)tile(results,'<p>Nenhum registro encontrado.</p>','home-empty');
+  }
+  function schedule(immediate=false){
+    clearTimeout(timer);
+    if(immediate)update();else timer=setTimeout(update,125);
+  }
+  input.oninput=()=>schedule();
+  input.onkeydown=event=>{if(event.key==='Enter')schedule(true)};
+  drawFilters();
   update();
-  add(dlg,'Fechar',()=>dlg.close());
   input.focus();
 }
 let backupBusy=false;async function backup(verified=false){if(localStorage.getItem('pin')&&verified!==true){askAreaPin(()=>backup(true));return}if(backupBusy)return hikkiAlert('Já existe um backup em andamento.');backupBusy=true;try{const data=[],noteLabels=[],diaryFeelings=[];for(const r of rows){
@@ -3644,7 +3926,7 @@ if(r.type==='noteLabel'){
   if(!r.deleted)noteLabels.push({title:r.title,color:safeColor(r.color)});
   continue;
 }
-const attachments=[];for(const a of r.attachments||[]){const b=new Uint8Array(await a.blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));attachments.push({name:a.name,type:a.blob.type,data:btoa(s),caption:a.caption,paragraph:a.paragraph})}data.push({...r,attachments});await new Promise(resolve=>setTimeout(resolve,0))}const blob=new Blob([packBackup(JSON.stringify({format:'hikki-notes',version:1,items:data,...(noteLabels.length?{noteLabels}: {}),...(diaryFeelings.length?{diaryFeelings}: {})}))],{type:'application/zip'});const name='hikki-backup-'+today()+'-'+Date.now()+'.zip';if(window.Capacitor?.isNativePlatform?.()){const plugin=window.Capacitor.Plugins.HikkiBackup;if(!plugin)throw Error('Seletor nativo indisponível (R45)');await plugin.begin();for(let offset=0;offset<blob.size;offset+=196608){const bytes=new Uint8Array(await blob.slice(offset,offset+196608).arrayBuffer());let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));await plugin.append({data:btoa(raw)});await new Promise(resolve=>setTimeout(resolve,0))}const result=await plugin.save({name});if(result?.bytes!==blob.size||blob.size<22)throw Error('Gravação não confirmada');localStorage.setItem('lastBackup',today());hikkiAlert('Backup salvo e verificado: '+name+' ('+result.bytes+' bytes)')}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);hikkiAlert('Download solicitado. Confira o arquivo na pasta de downloads.')}}catch(e){hikkiAlert('Não foi possível exportar o backup: '+(e.message||e))}finally{backupBusy=false}}async function restore(file,verified=false){if(!file||file.size===0)throw Error('Arquivo vazio (0 bytes). Gere um novo backup.');if(localStorage.getItem('pin')&&!verified){askAreaPin(()=>restore(file,true));return}const b=JSON.parse(await unpackBackup(file));if(b.format!=='hikki-notes'||b.version!==1||!Array.isArray(b.items))throw Error('Backup incompatível');const ids=new Set();const items=b.items.map(r=>{if(!r||typeof r.id!=='string'||!r.id||ids.has(r.id)||!Object.hasOwn(types,r.type)|| (r.attachments!=null&&!Array.isArray(r.attachments)))throw Error('Registro inválido');ids.add(r.id);if(r.tags!=null&&(!Array.isArray(r.tags)||r.tags.some(tag=>typeof tag!=='string')))throw Error('Etiquetas inválidas');if(r.moodTags!=null&&(!Array.isArray(r.moodTags)||r.moodTags.some(tag=>typeof tag!=='string')))throw Error('Sentimentos inválidos');for(const k of ['title','body','category','date','time','tasks','parent','link','mood'])if(r[k]!=null&&typeof r[k]!=='string')throw Error('Campo inválido: '+k);return {...r,attachments:(r.attachments||[]).map(a=>{if(!a||typeof a.name!=='string'||typeof a.data!=='string'||typeof a.type!=='string')throw Error('Anexo inválido');return {name:a.name,blob:new Blob([Uint8Array.from(atob(a.data),c=>c.charCodeAt(0))],{type:a.type}),...(typeof a.caption==='string'?{caption:a.caption}:{}),...(Number.isInteger(a.paragraph)?{paragraph:a.paragraph}:{})}})}});if(!await hikkiConfirm('Mesclar backup com os dados atuais? Registros com o mesmo ID serão substituídos.'))return;if(items.some(r=>r.privateReminder)&&!localStorage.getItem('pin'))return hikkiAlert('Configure um PIN antes de restaurar este backup com lembretes privados.');const labels=[];
+const attachments=[];for(const a of r.attachments||[]){const b=new Uint8Array(await a.blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));attachments.push({name:a.name,type:a.blob.type,data:btoa(s),caption:a.caption,paragraph:a.paragraph})}data.push({...r,attachments});await new Promise(resolve=>setTimeout(resolve,0))}const blob=new Blob([packBackup(JSON.stringify({format:'hikki-notes',version:1,items:data,homeLayout:homePreferences(),...(noteLabels.length?{noteLabels}: {}),...(diaryFeelings.length?{diaryFeelings}: {})}))],{type:'application/zip'});const name='hikki-backup-'+today()+'-'+Date.now()+'.zip';if(window.Capacitor?.isNativePlatform?.()){const plugin=window.Capacitor.Plugins.HikkiBackup;if(!plugin)throw Error('Seletor nativo indisponível (R45)');await plugin.begin();for(let offset=0;offset<blob.size;offset+=196608){const bytes=new Uint8Array(await blob.slice(offset,offset+196608).arrayBuffer());let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));await plugin.append({data:btoa(raw)});await new Promise(resolve=>setTimeout(resolve,0))}const result=await plugin.save({name});if(result?.bytes!==blob.size||blob.size<22)throw Error('Gravação não confirmada');localStorage.setItem('lastBackup',today());hikkiAlert('Backup salvo e verificado: '+name+' ('+result.bytes+' bytes)')}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);hikkiAlert('Download solicitado. Confira o arquivo na pasta de downloads.')}}catch(e){hikkiAlert('Não foi possível exportar o backup: '+(e.message||e))}finally{backupBusy=false}}async function restore(file,verified=false){if(!file||file.size===0)throw Error('Arquivo vazio (0 bytes). Gere um novo backup.');if(localStorage.getItem('pin')&&!verified){askAreaPin(()=>restore(file,true));return}const b=JSON.parse(await unpackBackup(file));if(b.format!=='hikki-notes'||b.version!==1||!Array.isArray(b.items))throw Error('Backup incompatível');const ids=new Set();const items=b.items.map(r=>{if(!r||typeof r.id!=='string'||!r.id||ids.has(r.id)||!Object.hasOwn(types,r.type)|| (r.attachments!=null&&!Array.isArray(r.attachments)))throw Error('Registro inválido');ids.add(r.id);if(r.tags!=null&&(!Array.isArray(r.tags)||r.tags.some(tag=>typeof tag!=='string')))throw Error('Etiquetas inválidas');if(r.moodTags!=null&&(!Array.isArray(r.moodTags)||r.moodTags.some(tag=>typeof tag!=='string')))throw Error('Sentimentos inválidos');for(const k of ['title','body','category','date','time','tasks','parent','link','mood'])if(r[k]!=null&&typeof r[k]!=='string')throw Error('Campo inválido: '+k);return {...r,attachments:(r.attachments||[]).map(a=>{if(!a||typeof a.name!=='string'||typeof a.data!=='string'||typeof a.type!=='string')throw Error('Anexo inválido');return {name:a.name,blob:new Blob([Uint8Array.from(atob(a.data),c=>c.charCodeAt(0))],{type:a.type}),...(typeof a.caption==='string'?{caption:a.caption}:{}),...(Number.isInteger(a.paragraph)?{paragraph:a.paragraph}:{})}})}});if(!await hikkiConfirm('Mesclar backup com os dados atuais? Registros com o mesmo ID serão substituídos.'))return;if(items.some(r=>r.privateReminder)&&!localStorage.getItem('pin'))return hikkiAlert('Configure um PIN antes de restaurar este backup com lembretes privados.');const labels=[];
 if(b.noteLabels!==undefined){
   if(!Array.isArray(b.noteLabels))throw Error('Cores de etiqueta inválidas');
   const colors=new Map();
@@ -3661,7 +3943,9 @@ if(b.diaryFeelings!==undefined){
     id:'diary-feeling:'+encodeURIComponent(key),type:'diaryFeeling',title
   });
 }
-await write([...items,...labels,...feelings]);dlg.close();render();hikkiAlert('Backup restaurado com sucesso: '+items.length+' registro(s).')}
+await write([...items,...labels,...feelings]);
+if(b.homeLayout&&typeof b.homeLayout==='object'&&!Array.isArray(b.homeLayout))localStorage.setItem(homePreferenceKey,JSON.stringify(normalizeHome(b.homeLayout)));
+dlg.close();render();hikkiAlert('Backup restaurado com sucesso: '+items.length+' registro(s).')}
 async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')}function lock(){main.classList.remove('notes-space','diary-space');clearCalendarUrls();privateView=false;areaGranted=false;locked=true;main.dataset.tab='0';dlg.close();$('#nav').replaceChildren();main.innerHTML='<h1>Hikki Notes</h1><p>Digite seu PIN</p>';const i=document.createElement('input');i.type='password';main.append(i);add(main,'Desbloquear',async()=>{if(await hash(i.value)===localStorage.getItem('pin')){grantPinSession();locked=false;render();openNotificationMatch();openLinkedNote()}else hikkiAlert('PIN incorreto')},'primary')}
 setInterval(updateClock,1000);function notificationPayload(r){const linked=get(r.link);
 const linkedArea=({note:1,diary:2,subject:4,unit:4,topic:4,flash:4})[linked?.type];
@@ -3835,6 +4119,9 @@ function trashPage(area=0){
   }
 }
 function settings(){if(locked)return;resetDialog();const h=document.createElement('h2');h.textContent='Ajustes';dlg.append(h);const version=document.createElement('small');version.textContent=themes[currentTheme()][0]+' Edition · '+APP_VERSION;dlg.append(version);add(dlg,'🌿 Forest Edition',()=>{localStorage.setItem('hikkiTheme','forest');applyTheme();dlg.close();render();settings()});add(dlg,'☾ Midnight Edition',()=>{localStorage.setItem('hikkiTheme','midnight');applyTheme();dlg.close();render();settings()});add(dlg,'↻ Verificar atualizações',async()=>{if(nativeAlerts())return hikkiAlert('Para atualizar a versão Android, instale o novo APK com a mesma assinatura. Faça um backup antes.');const reg=await navigator.serviceWorker?.getRegistration();if(!reg)return hikkiAlert('Atualização indisponível');await reg.update();if(reg.waiting){dlg.close();document.querySelector('#updateNotice')?.click()}else hikkiAlert(reg.installing?'Atualização em preparação. Aguarde o aviso.':'Nenhuma atualização pronta no momento.')});add(dlg,localStorage.getItem('noMotion')?'Ativar animações':'Desativar animações',()=>{if(localStorage.getItem('noMotion'))localStorage.removeItem('noMotion');else localStorage.setItem('noMotion','1');dlg.close();settings()});const p=document.createElement('p');p.textContent='Backup completo local (ZIP). Último backup: '+(localStorage.getItem('lastBackup')||'Nunca');dlg.append(p);add(dlg,'Exportar backup',backup,'primary');add(dlg,localStorage.getItem('reminderAlerts')?'Desativar notificações':'Ativar notificações',async()=>{if(localStorage.getItem('reminderAlerts'))localStorage.removeItem('reminderAlerts');else if(nativeAlerts()){if(!await nativePermission())return hikkiAlert('Permissão não concedida');localStorage.setItem('reminderAlerts','1')}else{if(!('Notification'in window))return hikkiAlert('Notificações indisponíveis neste navegador');if(await Notification.requestPermission()!=='granted')return hikkiAlert('Permissão não concedida');localStorage.setItem('reminderAlerts','1');await checkAlerts()}await syncNativeAlerts();dlg.close();settings()});add(dlg,'Consultar armazenamento',async()=>{const e=await navigator.storage?.estimate?.();if(!e)return hikkiAlert('Estimativa indisponível');const mb=n=>(n/1048576).toFixed(1)+' MB';hikkiAlert('Uso estimado: '+mb(e.usage||0)+'\nCota estimada: '+mb(e.quota||0)+'\nRegistros ativos: '+rows.filter(r=>!r.deleted).length+'\nNa lixeira: '+rows.filter(r=>r.deleted).length)});const i=document.createElement('input');i.type='file';i.accept='.zip,.json,application/zip,application/x-zip-compressed,application/json,application/octet-stream';i.onchange=act(async()=>{const file=i.files[0];i.value='';if(!file)return;await restore(file)});dlg.append(i);add(dlg,'Solicitar armazenamento persistente',async()=>hikkiAlert(await navigator.storage?.persist?.()?'Armazenamento persistente concedido':'Não concedido pelo navegador'));add(dlg,localStorage.getItem('compressImages')?'Desativar redução de imagens':'Ativar redução de imagens',()=>{if(localStorage.getItem('compressImages'))localStorage.removeItem('compressImages');else localStorage.setItem('compressImages','1');dlg.close();settings()});add(dlg,'Configurar PIN',pinSettings);if(localStorage.getItem('pin')){add(dlg,'Remover PIN',removePin);add(dlg,'Áreas protegidas',()=>askAreaPin(showPinAreas));add(dlg,'Bloqueio automático · '+pinMinutes()+' min',()=>askAreaPin(pinTimeoutSettings))}add(dlg,'Lixeira',()=>trashPage());add(dlg,'Fechar',()=>dlg.close());organizeSettings();if(!dlg.open)dlg.showModal()}
+const homeSearchIcon=button('⌕',()=>globalSearch(),'home-header-search');
+homeSearchIcon.setAttribute('aria-label','Abrir pesquisa global');
+$('#settings').before(homeSearchIcon);
 $('#settings').onclick=settings;(async()=>{try{const open=indexedDB.open('hikki-notes',1);open.onupgradeneeded=()=>open.result.createObjectStore('items',{keyPath:'id'});db=await req(open);await load();const incoming=new URLSearchParams(location.hash.slice(1)).get('noteReminder');if(incoming)history.replaceState(null,'',location.pathname+location.search);syncNativeAlerts().catch(console.warn);if(pinAreas().includes('all')&&!pinSession())lock();else render();if(incoming)queueLinkedNote(incoming);if(window.Capacitor?.isNativePlatform?.()&&'serviceWorker'in navigator){const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.unregister()));if(window.caches){const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('hikki-1.0.')).map(k=>caches.delete(k))) }if(navigator.serviceWorker.controller){location.reload();return}}else if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{let requested=false;const offer=()=>{if(!reg.waiting||!navigator.serviceWorker.controller||document.querySelector('#updateNotice'))return;const b=button('Nova versão disponível · Atualizar agora',async()=>{if(dlg.open){hikkiAlert('Feche o editor e salve seus registros antes de atualizar.');return}if(!await hikkiConfirm('Atualizar o Hikki Notes agora? Seus registros serão preservados.'))return;requested=true;reg.waiting?.postMessage({type:'SKIP_WAITING'})});b.id='updateNotice';document.body.prepend(b)};navigator.serviceWorker.addEventListener('controllerchange',()=>{if(requested)location.reload()});const watch=()=>{reg.installing?.addEventListener('statechange',offer);offer()};watch();reg.addEventListener('updatefound',watch);const check=()=>{reg.update().then(offer).catch(()=>{})};check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});setInterval(()=>{if(!document.hidden)check()},300000)}).catch(console.error);checkAlerts();listenLocalNotification();openNotificationMatch();if(localStorage.getItem(avaKey))syncAva().catch(console.warn)}catch(e){main.textContent='Erro ao iniciar: '+e.message}})();
 
 let hikkiInstallPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();hikkiInstallPrompt=e});window.addEventListener('appinstalled',()=>{hikkiInstallPrompt=null});async function installHikki(){if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)return hikkiAlert('O Hikki Notes já está aberto como aplicativo.');if(hikkiInstallPrompt){const p=hikkiInstallPrompt;hikkiInstallPrompt=null;await p.prompt();await p.userChoice;return}hikkiAlert('No Chrome, abra o menu de três pontos e escolha Instalar aplicativo ou Adicionar à tela inicial. Se já instalou, abra pelo ícone do Hikki Notes.');}

@@ -54,11 +54,11 @@ test('R63 reopens existing diary, retains legacy duplicates, first image and tag
   await openApp(async page=>{
     assert.equal(await page.locator('#main').getByText('Privada no início').count(),0);
     assert.equal(await page.locator('#main').getByText('Compromisso vencido').count(),0);
-    await page.getByRole('button',{name:'⌕ Pesquisar no seu espaço...'}).click();
+    await page.getByRole('button',{name:/Pesquisar no seu espaço/}).click();
     await page.getByPlaceholder('Pesquisar todos os registros').fill('Privada no início');
     await page.getByText('Nenhum registro encontrado.').waitFor();
-    await page.locator('#dialog').getByRole('button',{name:'Fechar',exact:true}).click();
-    await page.getByRole('button',{name:'✎ Complementar'}).click();
+    await page.locator('#dialog').getByRole('button',{name:'Voltar',exact:true}).click();
+    await page.getByRole('button',{name:'Continuar escrevendo',exact:true}).click();
     assert.equal(await page.locator('textarea[name=body]').inputValue(),'Texto original');
     await page.locator('textarea[name=body]').fill('Texto original e complemento');
     await page.getByRole('button',{name:'Saudade',exact:true}).click();
@@ -265,7 +265,7 @@ test('reference layout offers six persistent themes and a configurable home',asy
     await page.getByRole('button',{name:/^Tela inicial/}).click();
     await page.getByRole('button',{name:'Subir Diário de hoje'}).click();
     await page.getByLabel('Acesso rápido',{exact:true}).uncheck();
-    await page.getByRole('button',{name:'Voltar',exact:true}).click();
+    await page.getByRole('button',{name:'Salvar organização',exact:true}).click();
     await page.getByRole('button',{name:/^Aparência/}).click();
     for(const theme of ['Forest','Midnight','Ocean','Ember','Sakura','Monochrome']){
       await page.getByRole('button',{name:new RegExp(theme+' Edition')}).click();
@@ -851,4 +851,119 @@ test('Study materials restore attachment bytes and unit relationships from backu
     {id:'s',type:'subject',title:'Matéria importada'},
     {id:'u',type:'unit',parent:'s',title:'Unidade importada'}
   ]});
+});
+
+test('Home layout persists empty modules and shortcuts and restores normal defaults',async()=>{
+  await openApp(async page=>{
+    await page.getByRole('button',{name:'Personalizar início',exact:true}).click();
+    const dialog=page.locator('#dialog');
+    const visible=dialog.locator('[name^="home-"]');
+    for(const control of await visible.all())await control.uncheck();
+    await dialog.getByText('Nenhum módulo visível.').waitFor();
+    await dialog.getByText('Atalhos do acesso rápido', {exact:true}).click();
+    for(const key of ['note','diary','reminder','study'])await dialog.locator('[name="quick-'+key+'"]').uncheck();
+    await dialog.getByRole('button',{name:'Salvar organização'}).click();
+    await page.reload();
+    await page.getByRole('button',{name:'Personalizar início',exact:true}).waitFor();
+    assert.equal(await page.locator('.home-section').count(),0);
+    assert.deepEqual(await page.evaluate(()=>homePreferences().quick),[]);
+    await page.getByRole('button',{name:'Personalizar início',exact:true}).click();
+    await dialog.getByRole('button',{name:'Restaurar padrão'}).click();
+    await dialog.getByRole('button',{name:'Salvar organização'}).click();
+    assert.equal(await page.locator('.home-shortcuts .quick-action').count(),4);
+    await page.locator('.home-shortcuts').getByRole('button',{name:'Nova nota'}).click();
+    assert.equal(await page.locator('dialog.notes-create-panel[open]').count(),1);
+  });
+});
+
+test('Home greeting follows local time, agenda sorts sources and suppresses only matching sports identities',async()=>{
+  await openApp(async page=>{
+    const facts=await page.evaluate(async()=>{
+      const at=shift(today(),3);
+      const gameAt=new Date(at+'T12:00:00').toISOString();
+      localStorage.setItem('hikkiTeamCache',JSON.stringify({games:[{id:'espn-67',date:gameAt,status:'NS',home:'Clube A',away:'Clube B'}]}));
+      await write([
+        {id:'manual',type:'reminder',date:at,time:'11:00',title:'Clube A × Clube B'},
+        {id:'ava',type:'reminder',date:at,time:'08:00',title:'Avaliação',source:'ava'},
+        {id:'football-espn-67',type:'reminder',date:at,time:'10:00',title:'Aviso antes do jogo'}
+      ]);
+      homeUpdateGreeting(new Date(2026,11,8,5));
+      const rendered=document.querySelector('.home-greeting-new h1').textContent;
+      return {rendered,ids:homeEvents().map(r=>r.id),lights:[4,5,12,18].map(h=>homeGreeting(new Date(2026,11,8,h))[1])};
+    });
+    assert.deepEqual(facts,{rendered:'Bom dia.',ids:['ava','manual','espn-67'],lights:['night','morning','day','night']});
+  });
+});
+
+test('Global search matches accents, tags and body, preserves results on return and excludes protected or archived records',async()=>{
+  await openApp(async page=>{
+    await page.getByRole('button',{name:'Abrir pesquisa global'}).click();
+    const input=page.getByRole('searchbox',{name:'Pesquisar todos os registros'});
+    await input.fill('revisao');
+    await page.locator('#dialog').getByRole('button',{name:/Nota pesquisável/}).waitFor();
+    assert.equal(await page.getByText('Segredo do Diário',{exact:true}).count(),0);
+    assert.equal(await page.getByText('Arquivo oculto',{exact:true}).count(),0);
+    await page.locator('#dialog').getByRole('button',{name:'Notas',exact:true}).click();
+    await page.locator('#dialog').getByRole('button',{name:/Nota pesquisável/}).click();
+    await page.getByRole('button',{name:'Voltar',exact:true}).click();
+    await input.waitFor();
+    assert.equal(await input.inputValue(),'revisao');
+    await page.getByRole('button',{name:'Limpar pesquisa'}).click();
+    await page.getByText('Pesquise títulos, conteúdos ou etiquetas do seu espaço.').waitFor();
+    await input.fill('sem-resultado');
+    await page.getByText('Nenhum registro encontrado.').waitFor();
+  },{
+    preferences:{pin:'fixture-hash',pinAreas:'["2"]'},
+    seed:[
+      {id:'public-note',type:'note',title:'Nota pesquisável',tags:['Revisão']},
+      {id:'hidden-note',type:'note',title:'Arquivo oculto',body:'revisão',archived:true},
+      {id:'secret-diary',type:'diary',title:'Segredo do Diário',body:'revisão',date:'2026-12-05'}
+    ]
+  });
+});
+
+test('Home restores an exact study content checkpoint then falls back when it is removed',async()=>{
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Estudos'}).click();
+    await page.getByRole('button',{name:'Abrir Matéria do teste'}).click();
+    await page.getByRole('button',{name:'Abrir Módulo do teste'}).click();
+    await page.getByRole('button',{name:'Conteúdo do teste',exact:true}).click();
+    await page.getByRole('button',{name:'Salvar e fechar'}).click();
+    await page.locator('#nav').getByRole('button',{name:'Início'}).click();
+    await page.getByRole('button',{name:/Continuar estudo/}).click();
+    assert.equal(await page.getByLabel('Título',{exact:true}).inputValue(),'Conteúdo do teste');
+    await page.getByRole('button',{name:'Salvar e fechar'}).click();
+    await page.evaluate(async()=>{await save({...get('st-topic'),deleted:true});go(0)});
+    await page.getByRole('button',{name:/Continuar estudo/}).click();
+    await page.getByRole('heading',{name:'Módulo do teste'}).waitFor();
+    assert.equal(await page.locator('#dialog[open]').count(),0);
+  },{seed:[
+    {id:'st-course',type:'subject',title:'Matéria do teste'},
+    {id:'st-unit',type:'unit',parent:'st-course',title:'Módulo do teste'},
+    {id:'st-topic',type:'topic',parent:'st-unit',title:'Conteúdo do teste',body:'Texto'}
+  ]});
+});
+
+test('Home preferences are included in a version 1 backup and restore without replacing existing records',async()=>{
+  await openApp(async page=>{
+    const download=page.waitForEvent('download');
+    await page.evaluate(()=>{
+      localStorage.setItem(homePreferenceKey,JSON.stringify({order:['diary','quick'],hidden:['team'],quick:['flash','note']}));
+      backup();
+    });
+    const archive=await download;
+    const bytes=[...await readFile(await archive.path())];
+    await page.locator('.hikki-message button').click();
+    await page.evaluate(raw=>{
+      localStorage.removeItem(homePreferenceKey);
+      window.restoringHome=restore(new Blob([Uint8Array.from(raw)]));
+    },bytes);
+    await page.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await page.evaluate(()=>window.restoringHome);
+    const result=await page.evaluate(()=>({prefs:homePreferences(),title:get('stable').title}));
+    assert.deepEqual(result.prefs.order.slice(0,2),['diary','quick']);
+    assert.deepEqual(result.prefs.hidden,['team']);
+    assert.deepEqual(result.prefs.quick,['flash','note']);
+    assert.equal(result.title,'Registro preservado');
+  },{seed:[{id:'stable',type:'note',title:'Registro preservado'}]});
 });
