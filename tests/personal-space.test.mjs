@@ -280,25 +280,35 @@ test('reference layout offers six persistent themes and a configurable home',asy
   });
 });
 
-test('reference note editor stores list tasks and tags without losing text',async()=>{
+test('Notes editor saves list tasks, reusable colors and text',async()=>{
   await openApp(async page=>{
     await page.locator('#nav').getByRole('button',{name:'Notas',exact:true}).click();
     await page.getByRole('button',{name:'+ Nova nota',exact:true}).click();
-    await page.getByRole('button',{name:'Lista',exact:true}).click();
-    await page.locator('input[name=title]').fill('Planejamento');
-    await page.locator('textarea[name=body]').fill('Ideias que precisam ficar.');
-    await page.locator('input[name=tags]').fill('Casa, Projetos, Casa');
-    await page.locator('textarea[name=tasks]').fill('Preparar materiais\nRevisar');
-    await page.locator('.editor-checklist').getByLabel('Revisar',{exact:true}).check();
+    await page.locator('.notes-create-panel').getByRole('button',{name:'Lista',exact:true}).click();
+    await page.getByRole('textbox',{name:'Título da anotação'}).fill('Planejamento');
+    await page.getByRole('button',{name:'+ Adicionar item'}).click();
+    await page.getByRole('textbox',{name:'Item 1',exact:true}).fill('Preparar materiais');
+    await page.getByRole('button',{name:'+ Adicionar item'}).click();
+    await page.getByRole('textbox',{name:'Item 2',exact:true}).fill('Revisar');
+    await page.locator('.notes-task-row').nth(1).getByRole('checkbox').check();
+    await page.getByRole('button',{name:'+ Etiquetas'}).click();
+    await page.getByRole('textbox',{name:'Nova etiqueta',exact:true}).fill('Projetos');
+    await page.getByLabel('Cor da nova etiqueta').fill('#749fff');
+    await page.getByRole('button',{name:'Criar',exact:true}).click();
+    await page.waitForFunction(()=>labelRecord('Projetos')?.color==='#749fff');
+    await page.locator('.notes-subdialog').getByRole('button',{name:'Fechar',exact:true}).click();
     await page.getByRole('button',{name:'Salvar e fechar'}).click();
     await page.locator('#dialog').waitFor({state:'hidden'});
-    const note=await page.evaluate(()=>rows.find(row=>row.title==='Planejamento'));
-    assert.deepEqual(note.tags,['Casa','Projetos']);
-    assert.equal(note.tasks,'Preparar materiais\n[x] Revisar');
-    assert.equal(note.body,'Ideias que precisam ficar.');
-    assert.equal(note.noteKind,'list');
-    await page.getByRole('button',{name:'Casa',exact:true}).click();
-    await page.getByRole('button',{name:'Planejamento',exact:true}).waitFor();
+    const snapshot=await page.evaluate(()=>({note:rows.find(row=>row.title==='Planejamento'),label:labelRecord('Projetos')}));
+    assert.deepEqual(snapshot.note.tags,['Projetos']);
+    assert.equal(snapshot.note.tasks,'[ ] Preparar materiais\n[x] Revisar');
+    assert.equal(snapshot.note.noteKind,'list');
+    assert.equal(snapshot.label.color,'#749fff');
+    await page.reload();
+    await page.locator('#nav').getByRole('button',{name:'Notas',exact:true}).click();
+    await page.locator('.notes-label-filters').getByRole('button',{name:'Projetos',exact:true}).click();
+    assert.equal(await page.locator('.notes-entry-open strong').textContent(),'Planejamento');
+    assert.equal(await page.locator('.notes-entry .notes-tag').evaluate(element=>element.style.getPropertyValue('--label-color')),'#749fff');
   });
 });
 
@@ -333,4 +343,70 @@ test('reference calendars and study progress use stored records',async()=>{
     {id:'unit',type:'unit',parent:'course',title:'Unidade'},
     {id:'topic',type:'topic',parent:'unit',title:'Material',done:true}
   ]});
+});
+
+test('Notes type changes retain the same ID, rich text, attachments and old checklist',async()=>{
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Notas',exact:true}).click();
+    await page.getByRole('button',{name:'Opções da anotação Antiga'}).click();
+    await page.getByRole('button',{name:'Alterar tipo de nota',exact:true}).click();
+    await page.locator('select[name=kind]').selectOption('table');
+    await page.locator('dialog[open]').getByRole('button',{name:'Salvar',exact:true}).click();
+    await page.locator('.notes-entry-open').getByText('Antiga').click();
+    await page.getByRole('button',{name:'+ Linha',exact:true}).click();
+    await page.getByRole('textbox',{name:'Linha 1, coluna 1',exact:true}).fill('Célula');
+    await page.getByRole('button',{name:'Salvar e fechar'}).click();
+    await page.locator('#dialog').waitFor({state:'hidden'});
+    const data=await page.evaluate(async()=>{
+      const note=get('old');
+      return {body:note.body,tasks:note.tasks,kind:note.noteKind,table:note.noteTable.rows,blob:await note.attachments[0].blob.text()};
+    });
+    assert.deepEqual(data,{body:'**Preservado**',tasks:'[x] concluída\n\nA fazer',kind:'table',table:[['Célula','']],blob:'fixture'});
+  },{seed:[{id:'old',type:'note',title:'Antiga',body:'**Preservado**',tasks:'[x] concluída\n\nA fazer',image:true}]});
+});
+
+test('Notes protected destination waits for PIN on a linked reminder action',async()=>{
+  await openApp(async page=>{
+    await page.evaluate(async()=>{
+      localStorage.setItem('pin',await hash('1234'));
+      localStorage.setItem('pinAreas','["1"]');
+      localStorage.setItem('pinMinutes','0');
+      queueLinkedNote('reminder-linked');
+    });
+    await page.getByRole('heading',{name:'Área protegida'}).waitFor();
+    assert.equal(await page.locator('#dialog[open]').count(),0);
+    await page.locator('#main').getByRole('button',{name:'Desbloquear'}).click();
+    await page.getByPlaceholder('Digite seu PIN').fill('1234');
+    await page.locator('dialog[open]').getByRole('button',{name:'Desbloquear'}).click();
+    assert.equal(await page.getByRole('textbox',{name:'Título da anotação'}).inputValue(),'Nota protegida');
+    await page.getByRole('button',{name:'Opções do lembrete'}).click();
+    await page.getByRole('button',{name:'Cancelar lembrete'}).click();
+    await page.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await page.waitForFunction(()=>get('reminder-linked').deleted===true);
+    await page.locator('.notes-linked').getByText('Lembrete agendado',{exact:true}).waitFor({state:'hidden'});
+  },{seed:[
+    {id:'protected',type:'note',title:'Nota protegida',body:'Conteúdo protegido'},
+    {id:'reminder-linked',type:'reminder',title:'Lembrar',date:'2099-01-02',time:'15:00',link:'protected',notificationPrivacy:'private'}
+  ]});
+});
+
+test('Backup restores a color registry and image captions without changing the note ID',async()=>{
+  await openApp(async page=>{
+    await page.evaluate(()=>{
+      const payload={format:'hikki-notes',version:1,noteLabels:[{title:'Arquivo',color:'#88aaff'}],items:[
+        {id:'board-id',type:'note',title:'Mural antigo',noteKind:'board',tags:['Arquivo'],attachments:[
+          {name:'imagem.png',type:'image/png',data:'Zml4dHVyZQ==',caption:'Imagem preservada',paragraph:2}
+        ]}
+      ]};
+      restore(new File([packBackup(JSON.stringify(payload))],'notas.zip')).catch(error=>{window.failure=error.message});
+    });
+    await page.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await page.getByText(/Backup restaurado com sucesso/).waitFor();
+    const data=await page.evaluate(async()=>{
+      const note=get('board-id');
+      const attachment=note.attachments[0];
+      return {color:labelRecord('Arquivo').color,tag:note.tags[0],caption:attachment.caption,paragraph:attachment.paragraph,bytes:await attachment.blob.text()};
+    });
+    assert.deepEqual(data,{color:'#88aaff',tag:'Arquivo',caption:'Imagem preservada',paragraph:2,bytes:'fixture'});
+  });
 });
