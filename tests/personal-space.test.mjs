@@ -119,6 +119,7 @@ test('ICS identity, backup with attachment, developer gesture and both themes',a
     await page.getByRole('button',{name:'Voltar aos ajustes'}).click();
     await page.getByText('Desativar modo desenvolvedor',{exact:true}).click();
     assert.equal(await page.evaluate(()=>localStorage.getItem('hikkiDev')),null);
+    await page.getByRole('button',{name:/^Aparência/}).click();
     await page.getByText('Midnight Edition',{exact:true}).click();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'midnight');
     await page.getByText('Forest Edition',{exact:true}).click();
@@ -256,4 +257,80 @@ test('reload preserves existing protection and preferences and exports the origi
     assert.equal(result.version,1);
     assert.deepEqual(result.items[0].attachments,[{name:'foto.png',type:'image/png',data:'Zml4dHVyZQ=='}]);
   },{preferences:keys,seed:[{id:'attachment',type:'note',title:'Anotação preservada',image:true}]});
+});
+
+test('reference layout offers six persistent themes and a configurable home',async()=>{
+  await openApp(async page=>{
+    await page.getByRole('button',{name:'Ajustes'}).click();
+    await page.getByRole('button',{name:/^Tela inicial/}).click();
+    await page.getByRole('button',{name:'Subir Diário de hoje'}).click();
+    await page.getByLabel('Acesso rápido',{exact:true}).uncheck();
+    await page.getByRole('button',{name:'Voltar',exact:true}).click();
+    await page.getByRole('button',{name:/^Aparência/}).click();
+    for(const theme of ['Forest','Midnight','Ocean','Ember','Sakura','Monochrome']){
+      await page.getByRole('button',{name:new RegExp(theme+' Edition')}).click();
+      assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),theme.toLowerCase());
+    }
+    await page.reload();
+    await page.locator('#nav button').first().waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'monochrome');
+    assert.equal(await page.locator('.quick-grid').count(),0);
+    assert.equal(await page.locator('.home-section').first().getAttribute('class'),'home-section home-section-diary');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  });
+});
+
+test('reference note editor stores list tasks and tags without losing text',async()=>{
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Notas',exact:true}).click();
+    await page.getByRole('button',{name:'+ Nova nota',exact:true}).click();
+    await page.getByRole('button',{name:'Lista',exact:true}).click();
+    await page.locator('input[name=title]').fill('Planejamento');
+    await page.locator('textarea[name=body]').fill('Ideias que precisam ficar.');
+    await page.locator('input[name=tags]').fill('Casa, Projetos, Casa');
+    await page.locator('textarea[name=tasks]').fill('Preparar materiais\nRevisar');
+    await page.locator('.editor-checklist').getByLabel('Revisar',{exact:true}).check();
+    await page.getByRole('button',{name:'Salvar e fechar'}).click();
+    await page.locator('#dialog').waitFor({state:'hidden'});
+    const note=await page.evaluate(()=>rows.find(row=>row.title==='Planejamento'));
+    assert.deepEqual(note.tags,['Casa','Projetos']);
+    assert.equal(note.tasks,'Preparar materiais\n[x] Revisar');
+    assert.equal(note.body,'Ideias que precisam ficar.');
+    assert.equal(note.noteKind,'list');
+    await page.getByRole('button',{name:'Casa',exact:true}).click();
+    await page.getByRole('button',{name:'Planejamento',exact:true}).waitFor();
+  });
+});
+
+test('reference calendars and study progress use stored records',async()=>{
+  const now=new Date().toISOString().slice(0,10);
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Diário',exact:true}).click();
+    await page.getByRole('button',{name:'Linha do tempo'}).click();
+    await page.getByText('Minha memória',{exact:true}).waitFor();
+    await page.locator('#nav').getByRole('button',{name:'Lembretes',exact:true}).click();
+    await page.getByRole('button',{name:'Calendário',exact:true}).click();
+    await page.getByText('Compromisso fictício',{exact:true}).waitFor();
+    await page.locator('#nav').getByRole('button',{name:'Estudos',exact:true}).click();
+    await page.getByRole('button',{name:'Abrir Curso',exact:true}).click();
+    await page.getByRole('button',{name:'Abrir Unidade',exact:true}).click();
+    await page.getByRole('button',{name:'Material',exact:true}).click();
+    await page.getByLabel('Situação').selectOption('review');
+    await page.getByRole('button',{name:'Salvar e fechar'}).click();
+    await page.locator('#dialog').waitFor({state:'hidden'});
+    await page.locator('#main').getByText(/Precisa de revisão/).waitFor();
+    assert.equal(await page.evaluate(()=>get('topic').done),false);
+    await page.getByRole('button',{name:'Estudar agora'}).click();
+    await page.getByRole('button',{name:'Pausar'}).click();
+    await page.getByRole('button',{name:'Retomar'}).click();
+    await page.getByRole('button',{name:'Finalizar'}).click();
+    await page.locator('#dialog').waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>rows.filter(item=>item.type==='session').length),1);
+  },{seed:[
+    {id:'memory',type:'diary',title:'Minha memória',date:now},
+    {id:'alarm',type:'reminder',title:'Compromisso fictício',date:now},
+    {id:'course',type:'subject',title:'Curso'},
+    {id:'unit',type:'unit',parent:'course',title:'Unidade'},
+    {id:'topic',type:'topic',parent:'unit',title:'Material',done:true}
+  ]});
 });

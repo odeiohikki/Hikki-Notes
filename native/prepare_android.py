@@ -175,8 +175,8 @@ for icon in Path('notification-icons').glob('*.xml'):
     copy2(icon, res / 'drawable' / icon.name)
 gradle = Path('android/app/build.gradle')
 build = gradle.read_text()
-build, codes = re.subn(r'versionCode\s+\d+', 'versionCode 64', build, count=1)
-build, names = re.subn(r'versionName\s+"[^"]+"', 'versionName "2.0.0-rc.1"', build, count=1)
+build, codes = re.subn(r'versionCode\s+\d+', 'versionCode 65', build, count=1)
+build, names = re.subn(r'versionName\s+"[^"]+"', 'versionName "2.0.0-rc.2"', build, count=1)
 if codes != 1 or names != 1:
     raise RuntimeError('Version fields missing from the Capacitor template')
 gradle.write_text(build)

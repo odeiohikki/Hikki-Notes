@@ -109,7 +109,7 @@ jobs:
           expected_cert=6332944b395b6489d23f99d6b2c18a8b664994ab88c2c733be84274ae60c793a
           package=$("$tools_dir/aapt" dump badging "$apk" | awk '/^package:/ { print }')
           printf '%s\n' "$package"
-          [[ "$package" == "package: name='studio.hikki.notes' versionCode='64' "* ]]
+          [[ "$package" == "package: name='studio.hikki.notes' versionCode='65' "* ]]
           certificate=$("$tools_dir/apksigner" verify --print-certs "$apk")
           printf '%s\n' "$certificate"
           actual_cert=$(sed -nE 's/^.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' <<< "$certificate" | sort -u)
@@ -131,11 +131,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y age
           apk_dir=native/android/app/build/outputs/apk/debug
-          tar -C "$apk_dir" -cf - app-debug.apk app-debug.apk.sha256 | age -r "$DELIVERY_RECIPIENT" -o Hikki-Notes-2.0.0-rc.1.tar.age
+          tar -C "$apk_dir" -cf - app-debug.apk app-debug.apk.sha256 | age -r "$DELIVERY_RECIPIENT" -o Hikki-Notes-2.0.0-rc.2.tar.age
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && inputs.delivery_recipient != ''
         with:
-          name: Hikki-Notes-2.0.0-rc.1-encrypted
-          path: Hikki-Notes-2.0.0-rc.1.tar.age
+          name: Hikki-Notes-2.0.0-rc.2-encrypted
+          path: Hikki-Notes-2.0.0-rc.2.tar.age
           retention-days: 3
           if-no-files-found: error
