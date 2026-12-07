@@ -26,3 +26,12 @@ A candidata foi comparada aos protótipos de app em retrato, sem incorporar elem
 - Plano de estudos com tarefas independentes, distribuição de sessões por matéria, revisão espaçada por dificuldade, notas acadêmicas próprias e portal distinto do AVA.
 - Personalização da barra das cinco abas e do conjunto de atalhos. A personalização entregue é a ordem e visibilidade das seções do Início.
 - Estatísticas esportivas avançadas e eventos que a fonte não informa. O fluxo físico de alarmes, FCM, ícones, câmera e atualização sobre a instalação existente continua sujeito à homologação no Galaxy A05. O Worker V4 permanece na branch de desenvolvimento.
+
+## Validação desta candidata
+
+- A suíte passou com 15 testes, dez em Chromium e cinco do Worker. Cobertura inclui preservação de dados R63, ZIP com anexos, PIN e preferências, ICS, alarmes, funcionamento offline, seis temas, personalização do Início, checklist com etiquetas, calendários, situações de estudo e cronômetro.
+- As cinco abas, Ajustes, galeria de temas e Meu Time foram verificados em retrato (360 px), com dados fictícios na prévia.
+- APK 2.0.0-rc.2 gerado a partir de 7eb2dab com lint aprovado, versionCode 65 e certificado idêntico ao APK original R63. Foram conferidos os cinco recursos de notificação, origem do WebView e os arquivos da reformulação dentro do APK. [Build Android](https://github.com/odeiohikki/Hikki-Notes/actions/runs/47730165662) · [Testes no CI](https://github.com/odeiohikki/Hikki-Notes/actions/runs/47730165162)
+- SHA-256 do APK 50c8af9973b67c5d23c01ea2ad3cfa4d2093cc947f41e41e767f66ff592b3620.
+
+Para a homologação da RC2, siga o [roteiro do Galaxy A05](HOMOLOGACAO-2.0.md#galaxy-a05) usando o APK desta candidata. Inclua a persistência da ordem do Início e dos temas após reabrir, a edição de nota com lista e anexos, a visão de calendário do Diário e de Lembretes e a pausa e retomada do cronômetro.
