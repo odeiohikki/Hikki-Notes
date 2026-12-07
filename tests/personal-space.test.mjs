@@ -187,7 +187,7 @@ test('offline shell and sports cache show stale data and recover from blocked ES
     await page.context().setOffline(true);
     await page.reload();
     await page.locator('#nav').getByRole('button',{name:'Lembretes'}).click();
-    await page.getByRole('button',{name:/Meu Time · Palmeiras/}).click();
+    await page.getByRole('button',{name:'Meu Time',exact:true}).click();
     await page.getByText('Dados ao vivo desatualizados').waitFor();
     await page.getByText(/Último placar conhecido/).waitFor();
     await page.getByRole('button',{name:'Sincronizar',exact:true}).click();
@@ -564,5 +564,165 @@ test('Harmony is opt-in and resolves distinct palette tokens for all five tabs',
     assert.equal(new Set(palettes.map(x=>x[0])).size,5);
     assert.equal(new Set(palettes.map(x=>x[1])).size,5);
     assert.equal(palettes[2][2].trim(),'#f4bfdc');
+  });
+});
+
+test('Reminders dashboard counts disjoint scopes, finds all statuses and separates sports from personal tasks',async()=>{
+  const now=new Date().toISOString().slice(0,10);
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Lembretes',exact:true}).click();
+    assert.deepEqual(await page.locator('.reminder-metrics strong').allTextContents(),['1','1','1']);
+    await page.locator('.reminder-metrics').getByRole('button',{name:/Anteriores/}).click();
+    await page.getByRole('heading',{name:'Anteriores',exact:true}).waitFor();
+    await page.getByRole('button',{name:/Registro vencido/}).first().waitFor();
+    await page.getByRole('searchbox',{name:'Pesquisar lembretes'}).fill('revisao');
+    await page.getByRole('heading',{name:'Resultados em todos os lembretes'}).waitFor();
+    assert.equal(await page.locator('.reminder-entry').count(),2);
+    await page.getByRole('button',{name:'Concluídos',exact:true}).click();
+    await page.getByRole('button',{name:'Opções de Registro concluído'}).click();
+    await page.locator('.reminder-panel').getByRole('button',{name:'Favoritar',exact:true}).click();
+    await page.getByRole('button',{name:'Favoritos',exact:true}).click();
+    assert.equal(await page.locator('.reminder-entry').count(),1);
+    await page.getByRole('button',{name:'Reabrir Registro concluído'}).click();
+    await page.waitForFunction(()=>get('rem-done').done===false);
+    await page.getByRole('button',{name:'Calendário',exact:true}).click();
+    await page.locator('.reminder-month-title').click();
+    await page.getByLabel('Mês e ano').fill('2096-12');
+    await page.getByRole('button',{name:'Ir para o mês'}).click();
+    await page.getByRole('button',{name:'Próximo mês'}).click();
+    await page.getByRole('button',{name:'janeiro de 2097',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Mês anterior'}).click();
+    await page.getByRole('button',{name:'dezembro de 2096',exact:true}).waitFor();
+    await page.getByRole('button',{name:/2096-12-12 — 2 registro/}).click();
+    await page.getByText('Palmeiras × Visitante fictício',{exact:true}).waitFor();
+    await page.getByText('Prova acadêmica',{exact:true}).waitFor();
+    assert.equal(await page.locator('.reminder-entry').count(),1);
+  },{
+    preferences:{hikkiTeamAuto:'1',hikkiTeamCache:JSON.stringify({at:Date.now(),games:[
+      {id:'espn-test',home:'Palmeiras',away:'Visitante fictício',date:'2096-12-12T12:00:00',status:'NS'}
+    ]})},
+    seed:[
+      {id:'rem-today',type:'reminder',title:'Registro de hoje',date:now},
+      {id:'rem-old',type:'reminder',title:'Registro vencido',date:'2020-01-01',body:'Revisão do texto'},
+      {id:'rem-done',type:'reminder',title:'Registro concluído',date:now,done:true,tags:['Revisão']},
+      {id:'ava-test',type:'reminder',source:'ava',title:'Prova acadêmica',date:'2096-12-12'},
+      {id:'football-espn-test',type:'reminder',title:'Lembrete de jogo',date:'2096-12-12'}
+    ]
+  });
+});
+
+test('Reminders editor validates links, persists timing and tags, protects drafts and round-trips the backup',async()=>{
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Lembretes',exact:true}).click();
+    await page.getByRole('button',{name:'Novo lembrete',exact:true}).click();
+    assert.equal(await page.locator('.reminder-kind-grid button').count(),6);
+    await page.getByRole('button',{name:/Vinculado Uma nota/}).click();
+    const editor=page.locator('#dialog');
+    await editor.getByLabel('Título',{exact:true}).fill('Revisitar andamento');
+    await editor.getByLabel('Data',{exact:true}).fill('2096-12-12');
+    await editor.getByLabel('Antecedência').selectOption('4320');
+    await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+    await editor.getByText('Escolha um registro para o lembrete vinculado.').waitFor();
+    await editor.getByRole('button',{name:'Vincular registro'}).click();
+    await page.getByRole('searchbox',{name:'Buscar notas e registros'}).fill('memoria');
+    await page.getByRole('button',{name:/Memória para revisar/}).click();
+    await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+    await editor.getByText('Informe um horário para usar antecedência.').waitFor();
+    await editor.getByLabel('Horário',{exact:true}).fill('09:00');
+    await editor.getByText(/Aviso · 09\/12\/2096.*09:00.*3 dias antes/).waitFor();
+    await editor.getByText('Mais opções').click();
+    await editor.getByLabel('Mensagem personalizada (opcional)').fill('Mensagem sensível');
+    await editor.getByRole('button',{name:'Etiquetas',exact:true}).click();
+    const labels=page.getByRole('dialog',{name:''}).filter({has:page.getByRole('heading',{name:'Etiquetas do lembrete'})});
+    await labels.locator('input:not([type=color])').fill('Revisão');
+    await labels.getByRole('button',{name:'Criar',exact:true}).click();
+    await labels.getByRole('button',{name:'Fechar',exact:true}).click();
+    await editor.getByRole('button',{name:'Personalizar cor e ícone'}).click();
+    const customize=page.locator('.reminder-customize');
+    await customize.getByRole('button',{name:'Verde',exact:true}).click();
+    await customize.getByRole('button',{name:'Livro',exact:true}).click();
+    await customize.getByRole('button',{name:'Fechar',exact:true}).click();
+    assert.equal(await editor.evaluate(d=>d.scrollWidth),await editor.evaluate(d=>d.clientWidth));
+    await editor.getByRole('button',{name:'Voltar',exact:true}).click();
+    await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+    assert.equal(await editor.getByLabel('Título',{exact:true}).inputValue(),'Revisitar andamento');
+    await editor.getByRole('button',{name:'Salvar',exact:true}).click();
+    await editor.waitFor({state:'hidden'});
+    const result=await page.evaluate(()=>{
+      const r=active('reminder')[0];
+      return {id:r.id,date:r.date,link:r.link,tags:r.tags,icon:r.folderIcon,color:r.folderColor,lead:r.leadMinutes,
+        privateBody:notificationPayload(r)[1].body,publicBody:notificationPayload({...r,notificationPrivacy:'public'})[1].body};
+    });
+    assert.deepEqual({date:result.date,link:result.link,tags:result.tags,icon:result.icon,color:result.color,lead:result.lead},
+      {date:'2096-12-12',link:'rem-mem',tags:['Revisão'],icon:'book',color:'#91C9AA',lead:4320});
+    assert.doesNotMatch(result.privateBody,/sensível/);
+    assert.equal(result.publicBody,'Mensagem sensível');
+    const download=page.waitForEvent('download');
+    await page.evaluate(()=>{backup()});
+    const archive=await download;
+    const bytes=[...await readFile(await archive.path())];
+    await page.locator('.hikki-message button').click();
+    await page.getByRole('button',{name:'Opções de Revisitar andamento'}).click();
+    await page.getByRole('button',{name:'Mover para lixeira',exact:true}).click();
+    await page.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await page.waitForFunction(id=>get(id).deleted,result.id);
+    await page.evaluate(raw=>{window.restoringReminder=restore(new Blob([Uint8Array.from(raw)]))},bytes);
+    await page.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await page.evaluate(()=>window.restoringReminder);
+    assert.deepEqual(await page.evaluate(id=>{
+      const record=get(id);
+      return [record.link,record.leadMinutes,record.tags,labelRecord('Revisão').type];
+    },result.id),['rem-mem',4320,['Revisão'],'noteLabel']);
+  },{seed:[{id:'rem-mem',type:'diary',title:'Memória para revisar',date:'2020-01-02'}]});
+});
+
+test('Reminder annual anchor survives February and invalid local times do not schedule',async()=>{
+  await openApp(async page=>{
+    const result=await page.evaluate(async()=>{
+      const first=get('leap');
+      await Promise.all([complete(first),complete(first)]);
+      const second=get(get('leap').nextOccurrence);
+      let final=second;
+      for(let index=0;index<3;index++){
+        await complete(final);
+        final=get(get(final.id).nextOccurrence);
+      }
+      return {second:second.date,final:final.date,count:active('reminder').length,
+        invalidDate:!!reminderTimes({date:'2100-02-29',time:'12:00'}).alert,
+        invalidTime:!!reminderTimes({date:'2096-02-29',time:'25:00'}).alert};
+    });
+    assert.deepEqual(result,{second:'2097-02-28',final:'2100-02-28',count:5,invalidDate:false,invalidTime:false});
+  },{seed:[{id:'leap',type:'reminder',title:'Rotina anual',date:'2096-02-29',time:'09:00',repeat:'annual'}]});
+});
+
+test('Android reminder reconciliation uses the computed advance and reschedules the same ID only when needed',async()=>{
+  await openApp(async page=>{
+    const result=await page.evaluate(async()=>{
+      const pending=new Map(),changes=[];
+      const plugin={
+        checkPermissions:async()=>({display:'granted'}),
+        checkExactNotificationSetting:async()=>({exact_alarm:'granted'}),
+        getPending:async()=>({notifications:[...pending.values()]}),
+        schedule:async({notifications})=>{for(const n of notifications){pending.set(n.id,n);changes.push(['schedule',n.id,n.extra.at])}},
+        cancel:async({notifications})=>{for(const n of notifications){pending.delete(n.id);changes.push(['cancel',n.id])}}
+      };
+      window.Capacitor={isNativePlatform:()=>true,Plugins:{LocalNotifications:plugin}};
+      await syncNativeAlerts();
+      await syncNativeAlerts();
+      await save({...get('advance'),leadMinutes:15});
+      await syncNativeAlerts();
+      await complete(get('advance'));
+      await syncNativeAlerts();
+      return {changes,empty:pending.size===0};
+    });
+    const id=result.changes[0][1];
+    assert.deepEqual(result.changes.map(change=>change.slice(0,2)),[
+      ['schedule',id],['cancel',id],['schedule',id],['cancel',id]
+    ]);
+    assert.equal(result.changes[2][2]-result.changes[0][2],45*60000);
+    assert.ok(result.empty);
+  },{
+    seed:[{id:'advance',type:'reminder',title:'Aviso 1h antes',date:'2096-12-12',time:'09:00',leadMinutes:60}],
+    preferences:{reminderAlerts:'1'}
   });
 });

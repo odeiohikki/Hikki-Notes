@@ -20,7 +20,7 @@ const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const es
     tx.onabort=()=>reject(conflict?Error('Já existe um registro nessa data. Abra-o para complementar.'):tx.error);
   });
   await load();
-}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
+}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor','reminder-screen');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
   const value=String(text||'').trim();
   if(value.length<=limit)return value;
   const prefix=value.slice(0,limit+1);
@@ -33,7 +33,49 @@ function diaryPhoto(entries){
 }
 function openDiary(d){diaryEditor(diaryEntries(d)[0]||{date:d})}
 function upcoming(r){return !r.done&&!!r.date&&!isOverdue(r)}
-function item(r){const c=card(`<strong>${esc(title(r))}</strong><p class="muted">${formatted(shortPreview(r.body,160))}</p><small>${esc(r.type==='diary'?[r.date,...new Set([r.mood,...(r.moodTags||[])].filter(Boolean))].join(' · '):r.category||r.date||'')}</small>`);const a=document.createElement('div');a.className='row';c.append(a);add(a,'Abrir',()=>edit(r.type,r));if(['note','diary','topic','subject'].includes(r.type)){add(a,'+ Lembrete',()=>edit('reminder',{link:r.id,date:today(),title:title(r)}));const related=active('reminder').filter(x=>!x.privateReminder&&x.link===r.id);if(related.length)add(a,'Lembretes ('+related.length+')',()=>{resetDialog();related.forEach(x=>add(dlg,title(x),()=>{dlg.close();edit('reminder',x)}));add(dlg,'Fechar',()=>dlg.close());dlg.showModal()})}if(r.type==='note'&&r.tasks){const list=document.createElement('div');r.tasks.split('\n').filter(Boolean).forEach((line,i)=>{const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.className='check';cb.checked=/^\[x\]/i.test(line);label.append(cb,document.createTextNode(' '+line.replace(/^\[[ x]\]\s*/i,'')));cb.onchange=act(async()=>{const latest=get(r.id);const lines=latest.tasks.split('\n').filter(Boolean);lines[i]=(cb.checked?'[x] ':'[ ] ')+lines[i].replace(/^\[[ x]\]\s*/i,'');await save({...latest,tasks:lines.join('\n')});render()});list.append(label)});c.append(list)}if(r.type==='reminder'){const meta=document.createElement('p');meta.className='muted';meta.textContent=[r.date,r.time,r.notificationPrivacy==='public'?'Notificação pública':'Notificação privada',({high:'Prioridade alta',normal:'Prioridade normal',low:'Prioridade baixa'})[r.priority],r.link&&get(r.link)&&recordVisible(get(r.link))&&!hiddenByParent(get(r.link))&&!get(r.link).deleted?'Vinculado: '+title(get(r.link)):''].filter(Boolean).join(' · ');c.append(meta);if(r.link&&get(r.link)&&recordVisible(get(r.link))&&!get(r.link).deleted&&!hiddenByParent(get(r.link)))add(a,'Abrir vínculo',()=>{const x=get(r.link);edit(x.type,x)});}if(r.type==='reminder'&&r.done)add(a,'Reabrir',async()=>{if(r.repeat&&r.repeat!=='none'&&!await hikkiConfirm('A próxima ocorrência continuará existindo. Reabrir esta?'))return;await save({...r,done:false,completed:null,alerted:null});render()});if(r.type==='reminder'&&!r.done){add(a,'Concluir',()=>complete(r));add(a,'Adiar 1 dia',async()=>{await save({...r,date:shift(r.date,1)});render()})}return c}function isOverdue(r){return !!r.date&&(r.date<today()||(r.date===today()&&!!r.time&&new Date(r.date+'T'+r.time)<new Date()))}function shift(d,n){const x=new Date((d||today())+'T12:00:00');x.setDate(x.getDate()+n);return date(x)}const completing=new Set();async function complete(r){if(completing.has(r.id))return;const completionId=r.id;completing.add(completionId);try{r=get(r.id);if(!r||r.done||r.deleted)return;const out=[{...r,done:true,completed:Date.now()}];if(r.repeat&&r.repeat!=='none'&&!r.nextOccurrence){let d=r.date||today();if(r.repeat==='monthly'){const x=new Date(d+'T12:00:00'),n=r.monthlyDay||x.getDate();out[0].monthlyDay=n;x.setDate(1);x.setMonth(x.getMonth()+1);x.setDate(Math.min(n,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));d=date(x)}else d=shift(d,r.repeat==='custom'?Math.max(1,Math.min(365,Math.floor(Number(r.interval)||1))):r.repeat==='weekly'?7:1);const next=uid();out[0].nextOccurrence=next;out.push({...r,monthlyDay:out[0].monthlyDay,id:next,nextOccurrence:null,date:d,done:false,completed:null,alerted:null})}await write(out);render()}finally{completing.delete(completionId)}}let calendarUrls=[];function clearCalendarUrls(){calendarUrls.forEach(u=>URL.revokeObjectURL(u));calendarUrls=[]}
+function item(r){const c=card(`<strong>${esc(title(r))}</strong><p class="muted">${formatted(shortPreview(r.body,160))}</p><small>${esc(r.type==='diary'?[r.date,...new Set([r.mood,...(r.moodTags||[])].filter(Boolean))].join(' · '):r.category||r.date||'')}</small>`);const a=document.createElement('div');a.className='row';c.append(a);add(a,'Abrir',()=>edit(r.type,r));if(['note','diary','topic','subject'].includes(r.type)){add(a,'+ Lembrete',()=>edit('reminder',{link:r.id,date:today(),title:title(r)}));const related=active('reminder').filter(x=>!x.privateReminder&&x.link===r.id);if(related.length)add(a,'Lembretes ('+related.length+')',()=>{resetDialog();related.forEach(x=>add(dlg,title(x),()=>{dlg.close();edit('reminder',x)}));add(dlg,'Fechar',()=>dlg.close());dlg.showModal()})}if(r.type==='note'&&r.tasks){const list=document.createElement('div');r.tasks.split('\n').filter(Boolean).forEach((line,i)=>{const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.className='check';cb.checked=/^\[x\]/i.test(line);label.append(cb,document.createTextNode(' '+line.replace(/^\[[ x]\]\s*/i,'')));cb.onchange=act(async()=>{const latest=get(r.id);const lines=latest.tasks.split('\n').filter(Boolean);lines[i]=(cb.checked?'[x] ':'[ ] ')+lines[i].replace(/^\[[ x]\]\s*/i,'');await save({...latest,tasks:lines.join('\n')});render()});list.append(label)});c.append(list)}if(r.type==='reminder'){const meta=document.createElement('p');meta.className='muted';meta.textContent=[r.date,r.time,r.notificationPrivacy==='public'?'Notificação pública':'Notificação privada',({high:'Prioridade alta',normal:'Prioridade normal',low:'Prioridade baixa'})[r.priority],r.link&&get(r.link)&&recordVisible(get(r.link))&&!hiddenByParent(get(r.link))&&!get(r.link).deleted?'Vinculado: '+title(get(r.link)):''].filter(Boolean).join(' · ');c.append(meta);if(r.link&&get(r.link)&&recordVisible(get(r.link))&&!get(r.link).deleted&&!hiddenByParent(get(r.link)))add(a,'Abrir vínculo',()=>{const x=get(r.link);edit(x.type,x)});}if(r.type==='reminder'&&r.done)add(a,'Reabrir',async()=>{if(r.repeat&&r.repeat!=='none'&&!await hikkiConfirm('A próxima ocorrência continuará existindo. Reabrir esta?'))return;await save({...r,done:false,completed:null,alerted:null});render()});if(r.type==='reminder'&&!r.done){add(a,'Concluir',()=>complete(r));add(a,'Adiar 1 dia',async()=>{await save({...r,date:shift(r.date,1)});render()})}return c}function isOverdue(r){return !!r.date&&(r.date<today()||(r.date===today()&&!!r.time&&new Date(r.date+'T'+r.time)<new Date()))}function shift(d,n){const x=new Date((d||today())+'T12:00:00');x.setDate(x.getDate()+n);return date(x)}function nextReminderOccurrence(r){
+  const day=r.date||today();
+  if(r.repeat==='annual'){
+    const anchor=r.annualAnchor||day.slice(5);
+    const [month,number]=anchor.split('-').map(Number);
+    const year=Number(day.slice(0,4))+1;
+    const last=new Date(year,month,0).getDate();
+    return {date:date(new Date(year,month-1,Math.min(number,last),12)),annualAnchor:anchor};
+  }
+  if(r.repeat==='monthly'){
+    const month=new Date(day+'T12:00:00');
+    const monthlyDay=r.monthlyDay||month.getDate();
+    month.setDate(1);
+    month.setMonth(month.getMonth()+1);
+    const last=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
+    month.setDate(Math.min(monthlyDay,last));
+    return {date:date(month),monthlyDay};
+  }
+  const days=r.repeat==='custom'?Math.max(1,Math.min(365,Math.floor(Number(r.interval)||1))):r.repeat==='weekly'?7:1;
+  return {date:shift(day,days)};
+}
+const completing=new Set();
+async function complete(r){
+  const id=r.id;
+  if(completing.has(id))return;
+  completing.add(id);
+  try{
+    r=get(id);
+    if(!r||r.done||r.deleted)return;
+    const completed={...r,done:true,completed:Date.now()};
+    const changes=[completed];
+    if(r.repeat&&r.repeat!=='none'&&!r.nextOccurrence){
+      const next=nextReminderOccurrence(r);
+      completed.monthlyDay=next.monthlyDay??r.monthlyDay;
+      completed.annualAnchor=next.annualAnchor??r.annualAnchor;
+      completed.nextOccurrence=uid();
+      changes.push({...r,...next,id:completed.nextOccurrence,nextOccurrence:null,done:false,completed:null,alerted:null});
+    }
+    await write(changes);
+    render();
+  }finally{completing.delete(id)}
+}
+let calendarUrls=[];function clearCalendarUrls(){calendarUrls.forEach(u=>URL.revokeObjectURL(u));calendarUrls=[]}
 const themes={
   forest:['Forest','#12272d','#203940','#a5dbc5'],
   midnight:['Midnight','#191522','#30273e','#d0b7f5'],
@@ -294,8 +336,9 @@ function notesSubdialog(title){
   panel.showModal();
   return panel;
 }
-function labelManager(selection,change,global=false){
-  const panel=notesSubdialog(global?'Gerenciar etiquetas':'Etiquetas da anotação');
+function labelManager(selection,change,global=false,heading='Etiquetas da anotação'){
+  const panel=notesSubdialog(global?'Gerenciar etiquetas':heading);
+  if(heading==='Etiquetas do lembrete')panel.classList.add('reminder-panel');
   const list=document.createElement('div');
   list.className='notes-label-list';
   const form=document.createElement('form');
@@ -1167,7 +1210,7 @@ function noteEditor(initial){
   resizeBody();
 }
 let diaryMode='calendar';
-function calendarSurface(container,shown,selected,changeMonth,selectDate,recordsFor,withPhotos=false){
+function calendarSurface(container,shown,selected,changeMonth,selectDate,recordsFor,withPhotos=false,decorateDay){
   const frame=tile(container,'','space-calendar');
   const header=document.createElement('div');
   header.className='calendar-head';
@@ -1211,6 +1254,7 @@ function calendarSurface(container,shown,selected,changeMonth,selectDate,records
       dayButton.append(image);
     }
     dayButton.append(number);
+    decorateDay?.(dayButton,records);
     grid.append(dayButton);
   }
   frame.append(header,grid);
@@ -1890,7 +1934,7 @@ function diaryEditor(initial){
 }
 async function prepareAttachment(a){const original=a;const bytes=await original.arrayBuffer();if(!bytes.byteLength)throw Error('Arquivo vazio. Selecione outra imagem.');a=new File([bytes],original.name,{type:original.type});if(!localStorage.getItem('compressImages')||!['image/jpeg','image/png','image/webp'].includes(a.type)||a.size<250000)return {name:a.name,blob:new Blob([bytes],{type:a.type})};try{const im=await createImageBitmap(a);const scale=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close();const b=await new Promise(ok=>c.toBlob(ok,'image/webp',.85));if(b&&b.type==='image/webp'&&b.size<a.size)return {name:a.name.replace(/\.[^.]+$/,'')+'.webp',blob:b}}catch(e){console.warn(e)}return {name:a.name,blob:new Blob([bytes],{type:a.type})}}function field(name,label,value='',kind='text',options=[]){const l=document.createElement('label');l.textContent=label;const e=document.createElement(kind==='textarea'?'textarea':kind==='select'?'select':'input');e.name=name;if(kind==='select'){for(const [v,t] of options)e.add(new Option(t,v));}else if(kind!=='textarea')e.type=kind;if(kind==='checkbox'){e.checked=!!value;e.className='check'}else e.value=value??'';l.append(e);return l}const folderColors=['#C6ADFA','#8CB6EE','#91C9AA','#E7B47F','#E49EB8','#B5BAC8'];const folderIcons={folder:'M3 6h7l2 3h9v11H3z',code:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16',book:'M3 4h7l2 2 2-2h7v16h-7l-2 2-2-2H3z',game:'M6.5 7h11a4 4 0 0 1 3.9 3.3l1.1 6a2.7 2.7 0 0 1-4.6 2.4L15 16H9l-2.9 2.7a2.7 2.7 0 0 1-4.6-2.4l1.1-6A4 4 0 0 1 6.5 7zM7.5 10v5M5 12.5h5M16 10.5h.01M19 13.5h.01',music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3h3M20 16a3 3 0 1 1-3-3h3',heart:'M12 21L3 12C-2 4 8 0 12 7c4-7 14-3 9 5z',work:'M3 7h18v14H3zM8 7V3h8v4M3 13h18',idea:'M9 18h6M10 22h4M8 15a7 7 0 1 1 8 0l-1 3H9z',art:'M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h4a4 4 0 0 0 4-4c0-4-5-6-9-6zM7 10h.01M11 7h.01M16 8h.01',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',pin:'M8 3h8l-1 7 4 4v2H5v-2l4-4zM12 16v6'};function folderGlyph(key,color){const path=Object.prototype.hasOwnProperty.call(folderIcons,key)?folderIcons[key]:folderIcons.folder;return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="'+(folderColors.includes(color)?color:'currentColor')+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'}function folderStyle(f,r,reminder=false){const box=document.createElement('div');box.className='folder-style';const preview=document.createElement('div');preview.className='folder-preview';box.append(preview);for(const [key,values,labels] of [['folderColor',folderColors,['Lilás','Azul','Verde','Laranja','Rosa','Cinza']],['folderIcon',reminder?['bell','heart','book','game','pill','calendar','code','wallet','cart','cake','dumbbell','moon','money']:Object.keys(folderIcons).slice(0,9),reminder?['Sino','Coração','Livro','Jogos','Remédio','Calendário','Código','Carteira','Compras','Aniversário','Exercício','Lua','Dinheiro']:['Pasta','Código','Livro','Jogos','Música','Coração','Trabalho','Ideia','Arte']]]){const input=document.createElement('input');input.type='hidden';input.name=key;input.value=values.includes(r[key])?r[key]:values[0];box.append(input);const label=document.createElement('p');label.textContent=key==='folderColor'?'Cor':'Ícone';box.append(label);const group=document.createElement('div');group.className='folder-options';box.append(group);values.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.title=labels[i];b.setAttribute('aria-label',labels[i]);b.dataset.value=v;if(key==='folderColor'){b.className='color-choice';b.style.background=v;b.textContent='✓'}else b.innerHTML=folderGlyph(v);b.onclick=()=>{input.value=v;refresh();input.dispatchEvent(new Event('input',{bubbles:true}))};group.append(b)})}f.append(box);function refresh(){preview.innerHTML=folderGlyph(f.elements.folderIcon.value,f.elements.folderColor.value);const name=document.createElement('strong');name.textContent=f.elements.title.value||(reminder?'Novo lembrete':'Nova pasta');preview.append(name);box.querySelectorAll('.folder-options button').forEach(b=>{const on=b.dataset.value===f.elements.folderColor.value||b.dataset.value===f.elements.folderIcon.value;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on))})}f.elements.title.addEventListener('input',refresh);refresh()}function noteToggles(f){const group=document.createElement('div');group.className='note-toggles';for(const [key,icon,on,off] of [['favorite','star','Favoritada','Favoritar'],['pin','pin','Fixada','Fixar']]){const input=f.elements[key];const label=input.closest('label');if(label)label.hidden=true;else input.hidden=true;const b=document.createElement('button');b.type='button';b.className='editor-icon';function refresh(){b.innerHTML=folderGlyph(icon)+'<span class="tool-caption">'+(input.checked?on:off)+'</span>';b.classList.toggle('selected',input.checked);b.setAttribute('aria-pressed',String(input.checked))}b.onclick=()=>{input.checked=!input.checked;refresh();input.dispatchEvent(new Event('input',{bubbles:true}))};refresh();group.append(b)}f.elements.tasks.closest('label')?.before(group);if(!group.isConnected)f.append(group)}
 Object.assign(folderIcons,{money:'M12 2v20M17 6H9a4 3 0 0 0 0 6h6a4 3 0 0 1 0 6H7',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',pill:'M5 19a5 5 0 0 1 0-7l7-7a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7 0M9 9l6 6',calendar:'M3 5h18v16H3zM7 2v6M17 2v6M3 10h18',wallet:'M3 5h18v15H3zM21 11h-7v5h7',cart:'M2 3h3l3 13h11l3-10H6M9 21h.01M19 21h.01',cake:'M3 12h18v9H3zM12 12V6M12 2v1M3 16h18',dumbbell:'M2 9v6M6 6v12M18 6v12M22 9v6M6 12h12',moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z'});
-let notesFilter='Todos';let reminderFilter='Todos',expandedReminder='';
+let notesFilter='Todos';
 function reminderDate(r){const tomorrow=shift(today(),1);return [r.date===today()?'Hoje':r.date===tomorrow?'Amanhã':r.date?new Date(r.date+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long'}):'Sem data',r.time].filter(Boolean).join(' · ')}
 
 let teamBusy=false,teamExpanded=false,teamFilter='next',teamAttempt=0,teamError='';
@@ -2120,61 +2164,512 @@ state.textContent=({NS:'Agendado',OFF:g.detail||'Partida suspensa ou adiada',TBD
 el.append(state);
 if(['LIVE','FT'].includes(g.status)&&g.goals?.home!=null&&g.goals?.away!=null){const score=document.createElement('strong');score.textContent=(g.status==='LIVE'?(liveFresh(g)?(g.clock||'Placar')+' · ':'Último placar conhecido · '):'Placar final · ')+g.goals.home+' × '+g.goals.away;el.append(score)}const details=document.createElement('details');details.className='team-details';const summary=document.createElement('summary');summary.textContent='Detalhes da partida';details.append(summary);let loaded=false;details.addEventListener('toggle',async()=>{if(!details.open||loaded)return;loaded=true;const info=document.createElement('p');info.textContent='Consultando detalhes…';details.querySelectorAll('p').forEach(p=>p.remove());details.append(info);try{const data=await teamRequest('all/summary?event='+encodeURIComponent(g.id.replace(/^espn-/,''))+'&lang=pt&region=br');matchTimeline(info,data);}catch(e){loaded=false;info.textContent='Detalhes indisponíveis nesta fonte.'} });el.append(details);c.append(el)}}
 
-let reminderMode='list',reminderMonth=new Date(),reminderDay=today();
-function reminderView(){
-  if(teamExpanded&&!privateView){heading('Meu Time','Partidas e resultados do Palmeiras');teamPanel();return}
-  search();
-  const all=active('reminder').filter(r=>!!r.privateReminder===privateView&&!r.id.startsWith('football-')).filter(match).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||''));const metrics=document.createElement('div');
-metrics.className='reminder-metrics';
-for(const [label,filter,predicate] of [
-  ['Hoje','Hoje',r=>!r.done&&r.date===today()],
-  ['Próximos','Agendados',upcoming],
-  ['Vencidos','Atrasados',r=>!r.done&&isOverdue(r)]
-]){
-  const metric=button('',()=>{reminderFilter=filter;reminderMode='list';render()});
-  metric.innerHTML='<strong>'+all.filter(predicate).length+'</strong><small>'+label+'</small>';
-  metrics.append(metric);
-}
-main.append(metrics);
-segmented(main,[['list','Lista'],['calendar','Calendário']],reminderMode,value=>{reminderMode=value;render()});
-if(reminderMode==='calendar'){
-  calendarSurface(main,reminderMonth,reminderDay,value=>{reminderMonth=value;render()},value=>{reminderDay=value;render()},
-    value=>all.filter(record=>record.date===value));
-  sectionHeader(main,shortDate(reminderDay));
-  const entries=all.filter(record=>record.date===reminderDay);
-  if(!entries.length)tile(main,'<p>Nenhum compromisso nesta data.</p>','reminder-empty');
-  entries.forEach(item);
-  if(!privateView)teamPanel();
-  add(main,'+ Lembrete',()=>newReminder(reminderDay),'space-fab');
-  return;
-}
-const fav=all.filter(r=>r.favorite&&!r.done);if(fav.length){section('Favoritos');const grid=document.createElement('div');grid.className='reminder-favorites';main.append(grid);fav.forEach(r=>{const b=button('',()=>{reminderFilter='Todos';expandedReminder=r.id;render();document.getElementById('rem-'+r.id)?.scrollIntoView({block:'nearest'})},'reminder-favorite');b.style.setProperty('--rem-color',folderColors.includes(r.folderColor)?r.folderColor:folderColors[0]);b.innerHTML=folderGlyph(r.folderIcon||'bell',r.folderColor)+'<strong>'+esc(title(r))+'</strong><small>'+esc(reminderDate(r))+'</small>';grid.append(b)})}section('Meus lembretes');const filters=document.createElement('div');filters.className='reminder-filters';main.append(filters);const rules={'Todos':r=>!r.done,'Hoje':r=>!r.done&&r.date===today(),'Agendados':r=>!r.done&&!!r.date&&!isOverdue(r),'Atrasados':r=>!r.done&&isOverdue(r),'Concluídos':r=>r.done};for(const [label,test] of Object.entries(rules)){const b=button(label+' '+all.filter(test).length,()=>{privateView=false;reminderFilter=label;expandedReminder='';render()},!privateView&&reminderFilter===label?'selected':'');b.setAttribute('aria-pressed',String(!privateView&&reminderFilter===label));filters.append(b)}const pb=button('🔒 Privados',()=>{const open=()=>{areaGranted=true;privateView=true;reminderFilter='Todos';render()};if((pinAreas().includes('private')||!localStorage.getItem('pinAreas')&&localStorage.getItem('pin'))&&!pinSession()&&!areaGranted)askAreaPin(open);else open()},privateView?'selected':'');pb.setAttribute('aria-pressed',String(privateView));filters.append(pb);const list=privateView?all:all.filter(rules[reminderFilter]||rules.Todos);if(!list.length)card('<p class="muted">Nenhum lembrete nesta visualização.</p>');list.forEach(r=>{const open=expandedReminder===r.id;const c=card();c.id='rem-'+r.id;c.classList.add('reminder-compact');c.style.setProperty('--rem-color',folderColors.includes(r.folderColor)?r.folderColor:folderColors[0]);const head=document.createElement('div');head.className='reminder-head';c.append(head);const check=button(r.done?'✓':'○',async()=>{if(!r.done)return complete(r);if(r.repeat&&r.repeat!=='none'&&!await hikkiConfirm('A próxima ocorrência continuará existindo. Reabrir esta?'))return;await save({...r,done:false,completed:null,alerted:null});render()},'reminder-check');check.setAttribute('aria-label',r.done?'Reabrir':'Concluir');head.append(check);const toggle=button('',()=>{expandedReminder=open?'':r.id;render()},'reminder-expand');toggle.setAttribute('aria-expanded',String(open));toggle.innerHTML=folderGlyph(r.folderIcon||'bell',r.folderColor)+'<span><strong>'+esc(title(r))+'</strong><small>'+esc(reminderDate(r))+(r.repeat&&r.repeat!=='none'?' · ↻':'')+'</small></span><span>'+ (open?'⌃':'⌄')+'</span>';head.append(toggle);if(open){const details=document.createElement('div');details.className='reminder-details';details.innerHTML='<p>'+formatted(r.body||'Sem descrição')+'</p><small>'+esc([r.category,r.notificationPrivacy==='public'?'Notificação pública':'Notificação privada','Prioridade '+({high:'alta',normal:'normal',low:'baixa'}[r.priority]||'normal'),({daily:'Diária',weekly:'Semanal',monthly:'Mensal',custom:'A cada '+r.interval+' dias'})[r.repeat]].filter(Boolean).join(' · '))+'</small>';c.append(details);const actions=document.createElement('div');actions.className='row';details.append(actions);add(actions,'✎ Editar',()=>edit('reminder',r));if(!r.done)add(actions,'◷ Adiar 1 dia',async()=>{await save({...r,date:shift(r.date,1),alerted:null});render()});if(r.link&&get(r.link)&&recordVisible(get(r.link))&&!get(r.link).deleted&&!hiddenByParent(get(r.link)))add(actions,'Abrir vínculo',()=>{const x=get(r.link);edit(x.type,x)})}});if(!privateView)teamPanel();add(main,'+ Lembrete',()=>newReminder(today()),'space-fab')}
 const reminderKinds=[
-  ['simple','Lembrete simples','bell'],['task','Tarefa','work'],['event','Evento','calendar'],
-  ['routine','Rotina','calendar'],['due','Vencimento','wallet'],['linked','Vinculado','book']
+  ['simple','Lembrete simples','bell','#e9c18b','Lembrar de algo'],
+  ['task','Tarefa','checklist','#9cccaa','Algo para concluir'],
+  ['event','Evento','calendar','#9dc4ed','Uma data importante'],
+  ['routine','Rotina','repeat','#c9afe8','Algo que se repete'],
+  ['due','Vencimento','wallet','#edab90','Contas e pagamentos'],
+  ['linked','Vinculado','link','#e4a8c2','Uma nota ou memória']
 ];
+Object.assign(folderIcons,{
+  checklist:'M8 5h13M8 12h13M8 19h13M2 5l1 1 2-3M2 12l1 1 2-3M2 19l1 1 2-3',
+  repeat:'M20 7H6a3 3 0 0 0-3 3m14-6 3 3-3 3M4 17h14a3 3 0 0 0 3-3M7 14l-3 3 3 3',
+  link:'M10 14l4-4m-6 7-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4-2 2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0'
+});
+const reminderKind=r=>reminderKinds.find(([id])=>id===r.reminderKind)||reminderKinds[r.link?5:0];
+const reminderIcon=r=>r.folderIcon||reminderKind(r)[2];
+const reminderColor=r=>folderColors.includes(r.folderColor)?r.folderColor:reminderKind(r)[3];
+const reminderLeads=[[0,'No horário'],[5,'5 minutos antes'],[15,'15 minutos antes'],[30,'30 minutos antes'],[60,'1 hora antes'],
+  [1440,'1 dia antes'],[2880,'2 dias antes'],[4320,'3 dias antes'],[10080,'1 semana antes']];
+const reminderRepeats=[['none','Não repetir'],['daily','Diária'],['weekly','Semanal'],['monthly','Mensal'],['annual','Anual'],['custom','Personalizada (dias)']];
+const reminderLead=r=>Math.max(0,Math.min(525600,Math.floor(Number(r.leadMinutes)||0)));
+function reminderTimes(r){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time||''))return {};
+  const commitment=new Date(r.date+'T'+r.time);
+  if(!Number.isFinite(+commitment)||date(commitment)!==r.date||
+    commitment.toTimeString().slice(0,5)!==r.time)return {};
+  return {commitment,alert:new Date(+commitment-reminderLead(r)*60000)};
+}
+function reminderLink(id){
+  const r=get(id);
+  return r&&!r.deleted&&!hiddenByParent(r)&&recordVisible(r)?r:null;
+}
+function reminderTags(r){
+  return [...new Set([...(Array.isArray(r.tags)?r.tags:[]),r.category].filter(Boolean))];
+}
+function appendReminderTags(root,r){
+  if(!reminderTags(r).length)return;
+  const tags=document.createElement('div');
+  tags.className='reminder-tags';
+  for(const name of reminderTags(r)){
+    const chip=document.createElement('span');
+    chip.textContent=name;
+    tags.append(labelTone(chip,name));
+  }
+  root.append(tags);
+}
+function reminderGlyph(icon,color){
+  return '<span class="reminder-glyph"'+(color?' style="--rem-color:'+color+'"':'')+'>'+folderGlyph(icon)+'</span>';
+}
+function reminderGroup(r){
+  if(r.done)return 'Concluídos';
+  // A pending reminder belongs to exactly one group. Today's entries stay together.
+  if(r.date===today())return 'Hoje';
+  return r.date&&r.date<today()?'Anteriores':'Próximos';
+}
+const reminderOrder=(a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||
+  (a.time||'').localeCompare(b.time||'')||a.id.localeCompare(b.id);
+let reminderMode='list',reminderMonth=new Date(),reminderDay=today(),reminderFilter='Hoje';
+function setReminderFilter(filter){
+  reminderFilter=filter;reminderMode='list';query='';render();
+}
+async function toggleReminder(r){
+  const latest=get(r.id);
+  if(!latest||latest.deleted)return;
+  if(!latest.done)return complete(latest);
+  if(latest.nextOccurrence&&!await hikkiConfirm('A próxima ocorrência continuará existindo. Reabrir esta?'))return;
+  await save({...latest,done:false,completed:null});
+  render();
+}
+function reminderCard(root,r){
+  const entry=tile(root,'','reminder-entry');
+  entry.id='rem-'+r.id;
+  entry.style.setProperty('--rem-color',reminderColor(r));
+  const check=button(r.done?'✓':'',()=>toggleReminder(r),'reminder-complete');
+  check.setAttribute('aria-label',r.done?'Reabrir '+title(r):(r.reminderKind==='due'?'Marcar como pago: ':'Concluir ')+title(r));
+  check.setAttribute('aria-pressed',String(!!r.done));
+  const open=button('',()=>edit('reminder',get(r.id)),'reminder-entry-open');
+  const meta=[reminderDate(r),r.source==='ava'?'Estudos':null,r.done?'Concluído':isOverdue(r)?'Atrasado':null,
+    r.repeat&&r.repeat!=='none'?'Recorrente':null].filter(Boolean).join(' · ');
+  open.innerHTML=reminderGlyph(reminderIcon(r))+'<span><strong>'+esc(title(r))+'</strong><small>'+esc(meta)+'</small></span>';
+  const menu=button('⋯',()=>reminderMenu(r.id),'reminder-menu');
+  menu.setAttribute('aria-label','Opções de '+title(r));
+  entry.append(check,open,menu);
+  appendReminderTags(entry,r);
+}
+function reminderMenu(id){
+  const r=get(id);
+  const panel=notesSubdialog(title(r));
+  panel.classList.add('reminder-panel');
+  add(panel,'Editar',()=>{panel.close();edit('reminder',get(id))});
+  add(panel,r.favorite?'Remover dos favoritos':'Favoritar',async()=>{
+    await save({...get(id),favorite:!r.favorite});panel.close();render();
+  });
+  add(panel,r.done?'Reabrir':'Concluir',()=>{panel.close();return toggleReminder(r)});
+  if(!r.done)add(panel,'Adiar 1 dia',async()=>{
+    const latest=get(id);
+    await save({...latest,date:shift(latest.date,1),monthlyDay:null,annualAnchor:null});
+    panel.close();render();
+  });
+  const linked=reminderLink(r.link);
+  if(linked)add(panel,'Abrir registro vinculado',()=>{panel.close();edit(linked.type,linked)});
+  add(panel,'Mover para lixeira',async()=>{
+    if(!await hikkiConfirm('Mover este lembrete para a lixeira?'))return;
+    await save({...get(id),deleted:true});panel.close();render();
+  },'danger');
+}
+function reminderCalendar(all){
+  const dayEvents=new Map();
+  const mark=(value,event)=>{
+    if(!value)return;
+    if(!dayEvents.has(value))dayEvents.set(value,[]);
+    dayEvents.get(value).push(event);
+  };
+  const studyColor='#9dc4ed',sportsColor='#9cccaa';
+  all.forEach(r=>mark(r.date,{record:r,color:r.source==='ava'?studyColor:reminderColor(r),origin:r.source==='ava'?'Estudos':'Lembretes'}));
+  if(!privateView&&localStorage.getItem('hikkiTeamAuto')==='1'){
+    const seen=new Set();
+    for(const game of teamCache().games||[]){
+      if(seen.has(game.id)||!Number.isFinite(Date.parse(game.date))||['OFF','TBD'].includes(game.status))continue;
+      seen.add(game.id);
+      mark(date(game.date),{game,color:sportsColor,origin:'Meu Time'});
+    }
+  }
+  const entries=value=>dayEvents.get(value)||[];
+  const calendar=calendarSurface(main,reminderMonth,reminderDay,value=>{
+    reminderMonth=value;
+    reminderDay=date(value);
+    render();
+  },value=>{reminderDay=value;render()},entries,false,(cell,events)=>{
+    if(!events.length)return;
+    const dots=document.createElement('span');
+    dots.className='reminder-dots';
+    dots.setAttribute('aria-hidden','true');
+    for(const {color} of events.slice(0,3)){
+      const dot=document.createElement('i');
+      dot.style.background=color;
+      dots.append(dot);
+    }
+    if(events.length>3)dots.append('+'+(events.length-3));
+    cell.append(dots);
+  });
+  const monthTitle=calendar.querySelector('.calendar-head strong');
+  monthTitle.replaceWith(button(monthTitle.textContent,()=>{
+    const panel=notesSubdialog('Ir para mês e ano');
+    panel.classList.add('reminder-panel');
+    const monthField=field('month','Mês e ano',date(reminderMonth).slice(0,7),'month');
+    const monthInput=monthField.querySelector('input');
+    panel.append(monthField);
+    add(panel,'Ir para o mês',()=>{
+      if(!monthInput.value)return;
+      reminderDay=monthInput.value+'-01';
+      reminderMonth=new Date(reminderDay+'T12:00:00');
+      panel.close();render();
+    },'primary');
+  },'reminder-month-title'));
+  const legend=document.createElement('div');
+  legend.className='reminder-legend';
+  const origins=new Map();
+  for(const [value,events] of dayEvents){
+    if(!value.startsWith(date(reminderMonth).slice(0,7)))continue;
+    for(const {origin,color} of events){
+      if(!origins.has(origin))origins.set(origin,new Set());
+      origins.get(origin).add(color);
+    }
+  }
+  for(const [label,colors] of origins){
+    const key=document.createElement('span');
+    for(const color of [...colors].slice(0,3)){
+      const dot=document.createElement('i');
+      dot.style.background=color;
+      key.append(dot);
+    }
+    key.append(label);
+    legend.append(key);
+  }
+  if(legend.childNodes.length)main.append(legend);
+  sectionHeader(main,shortDate(reminderDay));
+  const selected=entries(reminderDay);
+  if(!selected.length)tile(main,'<p>Nenhum compromisso nesta data.</p>','reminder-empty');
+  selected.forEach(({record,game})=>{
+    if(record){reminderCard(main,record);return}
+    const when=new Date(game.date).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    const open=button('',()=>{teamExpanded=true;render()},'reminder-shortcut');
+    open.innerHTML=reminderGlyph('calendar',sportsColor)+'<span><strong>'+esc(game.home+' × '+game.away)+'</strong><small>Meu Time · '+esc(when)+'</small></span>';
+    main.append(open);
+  });
+}
+function reminderView(){
+  main.replaceChildren();
+  if(teamExpanded&&!privateView){heading('Meu Time','Partidas e resultados do Palmeiras');teamPanel();return}
+  const head=document.createElement('header');
+  head.className='reminder-title';
+  head.innerHTML='<h1>'+(privateView?'Lembretes privados':'Lembretes.')+'</h1>';
+  const create=button('+',()=>newReminder(reminderMode==='calendar'?reminderDay:today()),'reminder-add');
+  create.setAttribute('aria-label','Novo lembrete');
+  head.append(create);
+  main.append(head);
+  const searchInput=document.createElement('input');
+  searchInput.type='search';
+  searchInput.placeholder='Pesquisar lembretes…';
+  searchInput.setAttribute('aria-label','Pesquisar lembretes');
+  searchInput.value=query;
+  searchInput.oninput=()=>{
+    const caret=searchInput.selectionEnd;
+    query=searchInput.value;render();
+    const updated=main.querySelector('input[type=search]');
+    updated.focus();
+    if(caret!==null)updated.setSelectionRange(caret,caret);
+  };
+  main.append(searchInput);
+  const all=active('reminder').filter(r=>!!r.privateReminder===privateView&&!r.id.startsWith('football-')).sort(reminderOrder);
+  const metrics=document.createElement('div');
+  metrics.className='reminder-metrics';
+  for(const [label,icon] of [['Hoje','sun'],['Próximos','calendar'],['Anteriores','clock']]){
+    const metric=button('',()=>setReminderFilter(label));
+    metric.setAttribute('aria-pressed',String(!query.trim()&&reminderMode==='list'&&reminderFilter===label));
+    metric.innerHTML=folderGlyph(icon)+'<strong>'+all.filter(r=>reminderGroup(r)===label).length+'</strong><small>'+label+'</small>';
+    metrics.append(metric);
+  }
+  main.append(metrics);
+  const filters=document.createElement('div');
+  filters.className='reminder-filters';
+  for(const label of ['Hoje','Próximos',...(reminderFilter==='Anteriores'?['Anteriores']:[]),'Concluídos']){
+    const filter=button(label,()=>setReminderFilter(label));
+    filter.setAttribute('aria-pressed',String(!query.trim()&&reminderMode==='list'&&reminderFilter===label));
+    filters.append(filter);
+  }
+  main.append(filters);
+  segmented(main,[['list','Lista'],['calendar','Calendário']],query.trim()?'list':reminderMode,value=>{reminderMode=value;query='';render()});
+  if(!query.trim()&&reminderMode==='calendar')reminderCalendar(all);
+  else{
+    const searching=!!query.trim();
+    sectionHeader(main,searching?'Resultados em todos os lembretes':reminderFilter);
+    const list=all.filter(r=>searching?match(r):reminderFilter==='Favoritos'?r.favorite:reminderGroup(r)===reminderFilter);
+    if(!list.length)tile(main,'<p>'+(searching?'Nenhum lembrete corresponde à busca.':'Nenhum lembrete nesta visualização.')+'</p>','reminder-empty');
+    list.forEach(r=>reminderCard(main,r));
+  }
+  const shortcuts=document.createElement('div');
+  shortcuts.className='reminder-shortcuts';
+  function shortcut(label,icon,action){
+    const control=button('',action,'reminder-shortcut');
+    control.innerHTML=reminderGlyph(icon)+'<strong>'+label+'</strong><span aria-hidden="true">›</span>';
+    shortcuts.append(control);
+  }
+  shortcut('Favoritos','star',()=>setReminderFilter(reminderFilter==='Favoritos'?'Hoje':'Favoritos'));
+  if(!privateView)shortcut('Meu Time','trophy',()=>{teamExpanded=true;query='';render();window.scrollTo(0,0)});
+  shortcut(privateView?'Voltar aos lembretes':'Privados','lock',()=>{
+    if(privateView){privateView=false;setReminderFilter('Hoje');return}
+    const open=()=>{areaGranted=true;privateView=true;setReminderFilter('Hoje')};
+    if((pinAreas().includes('private')||!localStorage.getItem('pinAreas')&&localStorage.getItem('pin'))&&!pinSession()&&!areaGranted)askAreaPin(open);
+    else open();
+  });
+  main.append(shortcuts);
+}
+Object.assign(folderIcons,{
+  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+  clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zm-9-5v5l3 2',
+  trophy:'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v6m-4 0h8',
+  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3'
+});
 function newReminder(value){
-  resetDialog();
-  const h=document.createElement('h2');
-  h.textContent='Novo lembrete';
-  dlg.append(h);
+  const panel=notesSubdialog('Novo lembrete');
+  panel.classList.add('reminder-panel');
+  const prompt=document.createElement('p');
+  prompt.textContent='O que você deseja lembrar?';
   const grid=document.createElement('div');
-  grid.className='creation-grid';
-  dlg.append(grid);
-  for(const [id,label,icon] of reminderKinds){
+  grid.className='reminder-kind-grid';
+  panel.append(prompt,grid);
+  for(const [id,label,icon,color,description] of reminderKinds){
     const option=button('',()=>{
-      dlg.close();
-      edit('reminder',{date:value,privateReminder:privateView,reminderKind:id,folderIcon:icon,repeat:id==='routine'?'daily':'none'});
-      if(id==='linked'){const link=dlg.querySelector('[name=link]');if(link){link.closest('details').open=true;link.focus()}}
+      panel.close();
+      edit('reminder',{date:value,privateReminder:privateView,reminderKind:id,repeat:id==='routine'?'daily':'none'});
     });
-    option.innerHTML=folderGlyph(icon)+'<strong>'+label+'</strong>';
+    option.innerHTML=reminderGlyph(icon,color)+'<strong>'+label+'</strong><small>'+description+'</small>';
     grid.append(option);
   }
-  add(dlg,'Cancelar',()=>dlg.close());
-  dlg.showModal();
 }
-function reminderStyle(f,r){folderStyle(f,r,true);const l=field('favorite','Favoritar',r.favorite,'checkbox');f.append(l);const input=l.querySelector('input');l.hidden=true;const b=button('',()=>{input.checked=!input.checked;refresh();input.dispatchEvent(new Event('input',{bubbles:true}))},'editor-icon');function refresh(){b.innerHTML=folderGlyph('star')+'<span class="tool-caption">'+(input.checked?'Favoritado':'Favoritar')+'</span>';b.classList.toggle('selected',input.checked);b.setAttribute('aria-pressed',String(input.checked))}refresh();f.append(b)}
-function edit(type,initial={}){if(!recordVisible({...initial,type}))return hikkiAlert('Área protegida. Abra a área correspondente primeiro.');if(type==='note')return noteEditor(initial);if(type==='diary')return initial.id?diaryReader(initial.id):diaryEditor(initial);const r={id:uid(),type,created:Date.now(),body:'',...initial};resetDialog();
+function reminderEditor(initial){
+  const r={id:uid(),type:'reminder',created:Date.now(),date:today(),...initial};
+  const scope=privateView;
+  let tags=[...(r.tags||[])],link=r.link||'',color=r.folderColor||'',icon=r.folderIcon||'';
+  let saving=false;
+  const back=async()=>{
+    if(saving)return false;
+    if(JSON.stringify(snapshot())!==baseline&&!await hikkiConfirm('Descartar as alterações deste lembrete?'))return false;
+    dlg.close();
+    return true;
+  };
+  const titleHead=settingsFrame(initial.id?'Editar lembrete':'Novo lembrete',back);
+  dlg.classList.add('reminder-screen');
+  titleHead.tabIndex=-1;
+  const form=document.createElement('form');
+  form.className='reminder-form';
+  const submit=document.createElement('button');
+  submit.type='submit';
+  submit.setAttribute('form','reminder-form');
+  submit.textContent='Salvar';
+  submit.className='reminder-save';
+  titleHead.after(submit);
+  form.id='reminder-form';
+  const kind=field('reminderKind','Tipo',reminderKind(r)[0],'select',reminderKinds.map(([id,label])=>[id,label]));
+  const name=field('title','Título',r.title);
+  name.querySelector('input').required=true;
+  const description=field('body','Descrição (opcional)',r.body,'textarea');
+  description.querySelector('textarea').rows=2;
+  form.append(kind,name,description);
+  const timing=document.createElement('div');
+  timing.className='reminder-form-pair';
+  const dayField=field('date','Data',r.date,'date');
+  const hourField=field('time','Horário',r.time,'time');
+  dayField.querySelector('input').required=true;
+  timing.append(dayField,hourField);
+  const leadOptions=reminderLeads.map(([minutes,label])=>[String(minutes),label]);
+  const lead=reminderLead(r);
+  if(!reminderLeads.some(([minutes])=>minutes===lead))leadOptions.push([String(lead),lead+' minutos antes']);
+  timing.append(field('leadMinutes','Antecedência',String(lead),'select',leadOptions),
+    field('repeat','Repetição',r.repeat||'none','select',reminderRepeats));
+  form.append(timing);
+  const interval=field('interval','Intervalo em dias',r.interval||1,'number');
+  const intervalInput=interval.querySelector('input');
+  intervalInput.min=1;
+  intervalInput.max=365;
+  form.append(interval);
+
+  const linkedField=document.createElement('div');
+  linkedField.className='reminder-editor-links';
+  const linkChoice=button('Vincular registro',chooseLink);
+  const unlink=button('Remover vínculo',()=>{link='';update()});
+  const openSource=button('Abrir original',async()=>{
+    const record=reminderLink(link);
+    if(record&&await back())edit(record.type,record);
+  });
+  const linkStatus=document.createElement('small');
+  linkedField.append(linkChoice,openSource,unlink,linkStatus);
+
+  const more=document.createElement('details');
+  more.className='reminder-options';
+  const label=document.createElement('summary');
+  label.textContent='Mais opções';
+  const hide=field('hide','Ocultar conteúdo na notificação',r.notificationPrivacy!=='public','checkbox');
+  const hiddenRecord=field('privateReminder','Lembrete privado',r.privateReminder,'checkbox');
+  const priority=field('priority','Prioridade',r.priority||'normal','select',[['low','Baixa'],['normal','Normal'],['high','Alta']]);
+  const message=field('notificationMessage','Mensagem personalizada (opcional)',r.notificationMessage);
+  const category=field('category','Categoria (opcional)',r.category);
+  const favorite=field('favorite','Favoritar',r.favorite,'checkbox');
+  const tagPicker=button('Etiquetas',()=>labelManager(tags,values=>{tags=values;update()},false,'Etiquetas do lembrete'));
+  more.append(label,hide,hiddenRecord,priority,message,category,favorite,
+    button('Personalizar cor e ícone',customize),tagPicker,linkedField);
+  form.append(more);
+  const preview=document.createElement('div');
+  preview.className='reminder-preview';
+  const feedback=document.createElement('p');
+  feedback.className='reminder-feedback';
+  feedback.setAttribute('role','alert');
+  feedback.hidden=true;
+  form.append(preview,feedback);
+  dlg.append(form);
+  const fields=form.elements;
+  function snapshot(){
+    const changedDate=fields.date.value!==r.date;
+    return {...r,title:fields.title.value.trim(),body:fields.body.value,category:fields.category.value,tags,link,
+      date:fields.date.value,time:fields.time.value,leadMinutes:Number(fields.leadMinutes.value),
+      repeat:fields.repeat.value,interval:Number(intervalInput.value)||1,reminderKind:fields.reminderKind.value,
+      folderColor:color,folderIcon:icon,privateReminder:fields.privateReminder.checked,
+      notificationPrivacy:fields.hide.checked||fields.privateReminder.checked?'private':'public',
+      priority:fields.priority.value,notificationMessage:fields.notificationMessage.value.trim(),
+      favorite:fields.favorite.checked,monthlyDay:changedDate?null:r.monthlyDay,annualAnchor:changedDate?null:r.annualAnchor};
+  }
+  const baseline=JSON.stringify(snapshot());
+  function update(){
+    feedback.hidden=true;
+    interval.hidden=fields.repeat.value!=='custom';
+    intervalInput.disabled=interval.hidden;
+    fields.hide.disabled=fields.privateReminder.checked;
+    const draft=snapshot();
+    if(draft.reminderKind==='linked')form.insertBefore(linkedField,more);
+    else if(linkedField.parentElement!==more)more.append(linkedField);
+    const linked=reminderLink(link);
+    linkChoice.textContent=linked?'Trocar vínculo':'Vincular registro';
+    linkStatus.textContent=linked?'Vinculado a '+title(linked):link?'Registro vinculado indisponível':'';
+    openSource.hidden=!linked;
+    unlink.hidden=!link;
+    const {commitment,alert}=reminderTimes(draft);
+    const readable=value=>value.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+    const when=commitment?readable(commitment):draft.date?shortDate(draft.date)+' · '+(draft.time?'Horário inválido':'Sem horário'):'Data não definida';
+    const leadText=fields.leadMinutes.selectedOptions[0]?.textContent;
+    preview.innerHTML='<small>PRÉVIA DO AGENDAMENTO</small><div class="reminder-preview-title">'+
+      reminderGlyph(reminderIcon(draft),reminderColor(draft))+'<strong>'+esc(draft.title||'Novo lembrete')+'</strong></div>'+
+      '<p>Compromisso · '+esc(when)+'</p><p>'+esc(alert?'Aviso · '+readable(alert)+' · '+leadText+(+alert<=Date.now()?' (horário passado)':''):'Sem aviso agendado')+
+      '</p><p>'+esc(fields.repeat.selectedOptions[0]?.textContent||'')+'</p>';
+    if(linkStatus.textContent){
+      const meta=document.createElement('small');
+      meta.textContent=linkStatus.textContent;
+      preview.append(meta);
+    }
+    appendReminderTags(preview,draft);
+  }
+  function chooseLink(){
+    const panel=notesSubdialog('Vincular registro');
+    panel.classList.add('reminder-panel','reminder-picker');
+    const input=document.createElement('input');
+    input.type='search';
+    input.placeholder='Buscar notas e registros';
+    input.setAttribute('aria-label',input.placeholder);
+    const list=document.createElement('div');
+    panel.append(input,list);
+    const options=rows.filter(x=>['note','diary','topic','subject'].includes(x.type)&&reminderLink(x.id));
+    const draw=()=>{
+      list.replaceChildren();
+      const found=options.filter(x=>matches(x,input.value));
+      if(!found.length){list.textContent='Nenhum registro disponível.';return}
+      for(const record of found){
+        const option=button('',()=>{link=record.id;update();panel.close()});
+        option.innerHTML='<strong>'+esc(title(record))+'</strong><small>'+esc(types[record.type])+'</small>';
+        option.setAttribute('aria-pressed',String(link===record.id));
+        list.append(option);
+      }
+    };
+    input.oninput=draw;
+    draw();input.focus();
+  }
+  function customize(){
+    const panel=notesSubdialog('Cor e ícone');
+    panel.classList.add('reminder-panel','reminder-customize');
+    const colors=document.createElement('div');
+    colors.className='reminder-swatches';
+    const icons=document.createElement('div');
+    icons.className='reminder-swatches';
+    const draw=()=>{
+      colors.replaceChildren();icons.replaceChildren();
+      const auto=button('Cor do tipo',()=>{color='';draw();update()});
+      auto.setAttribute('aria-pressed',String(!color));
+      colors.append(auto);
+      for(const [index,value] of folderColors.entries()){
+        const option=button(color===value?'✓':'',()=>{color=value;draw();update()},'reminder-swatch');
+        option.style.setProperty('--swatch',value);
+        option.setAttribute('aria-label',['Lilás','Azul','Verde','Pêssego','Rosa','Cinza'][index]);
+        option.setAttribute('aria-pressed',String(color===value));
+        colors.append(option);
+      }
+      const defaults=button('Ícone do tipo',()=>{icon='';draw();update()});
+      defaults.setAttribute('aria-pressed',String(!icon));
+      icons.append(defaults);
+      for(const [key,name] of Object.entries({bell:'Sino',checklist:'Lista',calendar:'Calendário',repeat:'Repetição',wallet:'Carteira',
+        link:'Elo',heart:'Coração',book:'Livro',game:'Jogos',pill:'Remédio',code:'Código',cart:'Compras',cake:'Aniversário',
+        dumbbell:'Exercício',moon:'Lua',money:'Dinheiro'})){
+        const option=button('',()=>{icon=key;draw();update()});
+        option.innerHTML=folderGlyph(key);
+        option.setAttribute('aria-label',name);
+        option.setAttribute('aria-pressed',String(icon===key));
+        icons.append(option);
+      }
+    };
+    panel.append(colors,icons);
+    draw();
+  }
+  form.addEventListener('input',event=>{
+    if(event.target===fields.reminderKind&&fields.reminderKind.value==='routine'&&fields.repeat.value==='none'){
+      fields.repeat.value='daily';
+    }
+    update();
+  });
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(saving)return;
+    const draft=snapshot();
+    const fail=message=>{feedback.hidden=false;feedback.textContent=message;feedback.scrollIntoView({block:'nearest'})};
+    if(!draft.title)return fail('Informe um título.');
+    if(draft.reminderKind==='linked'&&!reminderLink(draft.link)&&(!initial.id||!draft.link||draft.link!==r.link)){
+      return fail('Escolha um registro para o lembrete vinculado.');
+    }
+    const {alert}=reminderTimes(draft);
+    if(draft.time&&!alert)return fail('Confira a data e o horário local do compromisso.');
+    if(draft.leadMinutes&&!draft.time)return fail('Informe um horário para usar antecedência.');
+    const oldAlert=reminderTimes(r).alert;
+    saving=true;submit.disabled=true;
+    try{
+      if(!draft.done&&alert&&+alert<=Date.now()&&(!initial.id||+oldAlert!==+alert)&&
+        !await hikkiConfirm('O horário do aviso já passou. Salvar o compromisso sem agendar esse aviso?'))return;
+      if((+oldAlert||0)!==(+alert||0))draft.alerted=null;
+      if(alert&&+alert<=Date.now()&&(!initial.id||+oldAlert!==+alert))draft.alerted=String(+alert);
+      await save(draft);
+      dlg.close();
+      if(tab===3&&privateView===scope&&!!draft.privateReminder===scope&&reminderMode==='list'){
+        reminderFilter=reminderGroup(draft);query='';
+      }
+      render();
+    }catch(error){fail('Não foi possível salvar: '+error.message)}
+    finally{saving=false;submit.disabled=false}
+  };
+  const viewport=window.visualViewport;
+  if(viewport){
+    const fit=()=>dlg.style.setProperty('--reminder-height',viewport.height+'px');
+    const release=()=>{
+      if(dlg.open&&dlg.contains(form))return;
+      viewport.removeEventListener('resize',fit);
+      dlg.removeEventListener('close',release);
+      if(!dlg.classList.contains('reminder-screen')||!dlg.open)dlg.style.removeProperty('--reminder-height');
+    };
+    dlg.addEventListener('close',release);
+    viewport.addEventListener('resize',fit);
+    fit();
+  }
+  update();
+  titleHead.focus();
+}
+function edit(type,initial={}){if(!recordVisible({...initial,type}))return hikkiAlert('Área protegida. Abra a área correspondente primeiro.');if(type==='note')return noteEditor(initial);if(type==='diary')return initial.id?diaryReader(initial.id):diaryEditor(initial);if(type==='reminder')return reminderEditor(initial);const r={id:uid(),type,created:Date.now(),body:'',...initial};resetDialog();
 dlg.classList.add('space-editor');
 dlg.dataset.editor=type;
 const editorHead=document.createElement('div');
@@ -2195,72 +2690,7 @@ const f=document.createElement('form');dlg.append(f);const F=(...a)=>f.append(fi
   F('defaultNoteKind','Tipo sugerido',r.defaultNoteKind||'','select',[['','Nenhuma sugestão'],...Object.entries(noteKinds)]);
   const descendants=new Set(active('folder').filter(entry=>noteFolderTrail(entry).some(parent=>parent.id===r.id)).map(entry=>entry.id));
   F('parent','Pasta superior',r.parent||'','select',[['','Sem pasta'],...active('folder').filter(entry=>!descendants.has(entry.id)&&entry.id!==r.id).map(entry=>[entry.id,title(entry)])]);
-}if(type==='folder'||type==='subject')folderStyle(f,r);if(!['folder','subject','unit'].includes(type))F('body',type==='flash'?'Resposta':'Conteúdo',r.body,'textarea');if(type==='topic'){const area=f.elements.body,bar=document.createElement('div');bar.className='row format';area.parentElement.before(bar);for(const [label,mark] of [['Negrito','**'],['Itálico','_']])add(bar,label,()=>{const a=area.selectionStart,b=area.selectionEnd;area.setRangeText(mark+area.value.slice(a,b)+mark,a,b,'select');area.focus();schedule()});const preview=document.createElement('div');preview.className='card';preview.hidden=true;area.parentElement.after(preview);add(bar,'Prévia',()=>{preview.hidden=!preview.hidden;preview.innerHTML=formatted(area.value)});area.addEventListener('input',()=>{if(!preview.hidden)preview.innerHTML=formatted(area.value)})}if(['note','reminder','subject'].includes(type))F('category','Categoria',r.category);if(type==='reminder'&&get(r.link)?.type==='note'&&recordVisible(get(r.link))){
-  dlg.classList.add('notes-reminder-editor');
-  const linked=tile(f,'<small>Anotação vinculada</small><strong>'+esc(title(get(r.link)))+'</strong>','notes-linked-preview');
-  linked.setAttribute('aria-label','Anotação vinculada');
-}
-if(type==='reminder'){F('reminderKind','Tipo',r.reminderKind||'simple','select',reminderKinds.map(([id,label])=>[id,label]));reminderStyle(f,r);F('privateReminder','Lembrete privado',r.privateReminder,'checkbox');F('date','Data',r.date||today(),'date');F('time','Horário',r.time,'time');F('notificationPrivacy','Privacidade da notificação',r.notificationPrivacy==='public'?'public':'private','select',[['private','Privada — ocultar conteúdo'],['public','Pública — mostrar conteúdo']]);const privacyHelp=document.createElement('small');privacyHelp.textContent='O modo público pode mostrar o título e conteúdo na tela bloqueada. Nenhum dado é enviado à internet.';f.append(privacyHelp);F('priority','Prioridade',r.priority||'normal','select',[['low','Baixa'],['normal','Normal'],['high','Alta']]);F('repeat','Repetição',r.repeat||'none','select',[['none','Nenhuma'],['daily','Diária'],['weekly','Semanal'],['monthly','Mensal'],['custom','Personalizada (dias)']]);F('interval','Intervalo em dias (personalizada)',r.interval||1,'number');f.elements.interval.min=1;f.elements.interval.max=365;F('link','Registro vinculado',r.link||'','select',[['','Nenhum'],...rows.filter(x=>!x.deleted&&!hiddenByParent(x)&&recordVisible(x)&&['note','diary','topic','subject'].includes(x.type)).map(x=>[x.id,title(x)])]);
-  const timing=document.createElement('div');
-  timing.className='reminder-timing';
-  for(const name of ['date','time'])timing.append(f.elements[name].parentElement);
-  f.elements.repeat.parentElement.before(timing);
-let linkedDateActions;
-if(dlg.classList.contains('notes-reminder-editor')){
-  linkedDateActions=document.createElement('div');
-  linkedDateActions.className='notes-reminder-dates';
-  for(const [days,label] of [[0,'Hoje'],[1,'Amanhã'],[7,'Em uma semana']]){
-    add(linkedDateActions,label,()=>{f.elements.date.value=shift(today(),days);f.elements.date.dispatchEvent(new Event('input',{bubbles:true}))});
-  }
-  timing.before(linkedDateActions);
-}
-  const advanced=document.createElement('details');
-  advanced.className='card reminder-advanced';
-  const summary=document.createElement('summary');
-  summary.textContent='Mais opções';
-  advanced.append(summary);
-  const options=Array.from(f.children).filter(el=>el.matches('.folder-style,.reminder-style')||el.querySelector('[name=privateReminder],[name=notificationPrivacy],[name=priority],[name=link]'));
-  advanced.append(...options,privacyHelp);
-  if(linkedDateActions){
-    const linked=f.querySelector('.notes-linked-preview');
-    const repeat=f.elements.repeat.parentElement;
-    const interval=f.elements.interval.parentElement;
-    const titleField=f.elements.title.parentElement;
-    const message=f.elements.body.parentElement;
-    const category=f.elements.category.parentElement;
-    const typeField=f.elements.reminderKind.parentElement;
-    const reminderFavorite=f.elements.favorite?.closest('.note-toggles,.reminder-fav-toggle')||f.elements.favorite?.parentElement;
-    message.firstChild.textContent='Mensagem personalizada';
-    summary.after(message,category,typeField);
-    if(reminderFavorite)advanced.append(reminderFavorite);
-    f.prepend(linked,titleField,linkedDateActions,timing,repeat,interval);
-    for(const key of ['date','time']){
-      const input=f.elements[key];
-      const visible=document.createElement('span');
-      visible.className='notes-timing-value';
-      visible.setAttribute('aria-hidden','true');
-      input.parentElement.append(visible);
-      const sync=()=>{visible.textContent=key==='date'?input.value.split('-').reverse().join('/'):input.value};
-      input.addEventListener('input',sync);
-      sync();
-    }
-    const syncInterval=()=>{interval.hidden=f.elements.repeat.value!=='custom'};
-    f.elements.repeat.addEventListener('change',syncInterval);
-    syncInterval();
-  }
-  f.append(advanced);
-  const preview=document.createElement('div');
-  preview.className='card scheduling-preview';
-  const updatePreview=()=>{
-    const planned=f.elements.date.value;
-    const time=f.elements.time.value;
-    preview.innerHTML='<small>Prévia do agendamento</small><strong>'+esc(f.elements.title.value||'Novo lembrete')+'</strong><p>'+
-      esc(planned?(linkedDateActions?planned.split('-').reverse().join('/'):shortDate(planned))+(time?' · '+time:' · Horário não definido'):'Data não definida')+'</p>';
-  };
-  f.addEventListener('input',updatePreview);
-  updatePreview();
-  f.append(preview);
-}if(type==='topic'){
+}if(type==='folder'||type==='subject')folderStyle(f,r);if(!['folder','subject','unit'].includes(type))F('body',type==='flash'?'Resposta':'Conteúdo',r.body,'textarea');if(type==='topic'){const area=f.elements.body,bar=document.createElement('div');bar.className='row format';area.parentElement.before(bar);for(const [label,mark] of [['Negrito','**'],['Itálico','_']])add(bar,label,()=>{const a=area.selectionStart,b=area.selectionEnd;area.setRangeText(mark+area.value.slice(a,b)+mark,a,b,'select');area.focus();schedule()});const preview=document.createElement('div');preview.className='card';preview.hidden=true;area.parentElement.after(preview);add(bar,'Prévia',()=>{preview.hidden=!preview.hidden;preview.innerHTML=formatted(area.value)});area.addEventListener('input',()=>{if(!preview.hidden)preview.innerHTML=formatted(area.value)})}if(['note','subject'].includes(type))F('category','Categoria',r.category);if(type==='topic'){
   F('studyStatus','Situação',r.studyStatus||(r.done?'learned':'new'),'select',
     [['new','Não iniciado'],['studying','Estudando'],['review','Precisa de revisão'],['learned','Aprendido']]);
 }if(type==='session'){
@@ -2271,8 +2701,7 @@ list.className='editor-attachments';
 f.append(list);const draw=()=>{clearDialogUrls();list.dataset.layout=f.elements.attachmentView?.value||'grid';list.replaceChildren();attachments.forEach((a,i)=>{const c=document.createElement('div');c.className='card';const url=URL.createObjectURL(a.blob);dialogUrls.push(url);if(a.blob.type.startsWith('image/')){const im=document.createElement('img');im.loading='lazy';im.src=url;im.alt=a.name;c.append(im);
 if(type==='diary'&&i===0){const cover=document.createElement('small');cover.className='cover-label';cover.textContent='Capa';c.append(cover)}}else{const l=document.createElement('a');l.href=url;l.download=a.name;l.textContent=a.name;c.append(l)}add(c,'Remover',()=>{attachments.splice(i,1);draw();schedule()});list.append(c)})};draw();const inp=document.createElement('input');inp.type='file';inp.multiple=true;if(type!=='topic')inp.accept='image/*';inp.onchange=act(async()=>{const files=Array.from(inp.files);inp.value='';pendingAttachments++;try{attachments.push(...await Promise.all(files.map(prepareAttachment)));draw();schedule()}finally{pendingAttachments--}});const pick=document.createElement('button');pick.type='button';pick.textContent=type==='topic'?'Anexos':'Adicionar imagem';if(type==='topic')pick.className='study-attachment';pick.onclick=()=>inp.click();inp.hidden=true;f.append(inp,pick)}let timer,chain=Promise.resolve(),dirty=false,pendingAttachments=0;function snapshot(){const o={...r,...get(r.id),attachments:[...attachments]};for(const e of f.elements)if(e.name&&e.name!=='diaryMoodTag')o[e.name]=e.type==='checkbox'?e.checked:e.value;
 if(type==='topic')o.done=o.studyStatus==='learned';
-if(type==='reminder'&&r.link&&!o.link&&!Array.from(f.elements.link.options).some(option=>option.value===r.link))o.link=r.link;
-if(type==='reminder'&&o.privateReminder)o.notificationPrivacy='private';if(type==='reminder'&&o.date!== (get(r.id)||r).date)o.monthlyDay=null;return o}function flush(){if(pendingAttachments)return Promise.reject(Error('Aguarde o processamento dos anexos.'));clearTimeout(timer);if(!dirty)return chain;dirty=false;const o=snapshot();if(!f.checkValidity()){dirty=true;return Promise.reject(Error('Confira os campos do formulário.'))}chain=chain.catch(()=>{}).then(()=>save(o)).then(()=>{editorStatus.textContent='Salvo'}).catch(e=>{dirty=true;editorStatus.textContent='Falha ao salvar';throw e});return chain}function schedule(){dirty=true;editorStatus.textContent='Salvando…';clearTimeout(timer);timer=setTimeout(()=>{if(!pendingAttachments&&f.checkValidity())flush().catch(e=>hikkiAlert(e.message))},500)}f.oninput=schedule;f.onsubmit=e=>e.preventDefault();const controls=document.createElement('div');controls.className='row';dlg.append(controls);add(controls,'Salvar e fechar',async()=>{dirty=true;await flush();dlg.close();render()},'primary');add(controls,'Fechar',async()=>{await flush();dlg.close();render()});if(true){if(type!=='topic')add(controls,'Excluir',async()=>{if(!get(r.id)&&!dirty){dlg.close();render();return}if(!await hikkiConfirm('Mover para a lixeira?'))return;await flush();await save({...r,...get(r.id),deleted:true});dlg.close();render()},'danger');if(type==='subject')add(controls,'+ Lembrete vinculado',async()=>{dirty=true;await flush();dlg.close();edit('reminder',{link:r.id,date:today(),title:title(get(r.id)||r)})});if(type==='reminder'&&get(r.link)&&recordVisible(get(r.link))&&!get(r.link).deleted&&!hiddenByParent(get(r.link)))add(controls,'Abrir vínculo',async()=>{await flush();dlg.close();const x=get(r.link);edit(x.type,x)})}dlg.oncancel=e=>{e.preventDefault();flush().then(()=>{dlg.close();render()}).catch(e=>hikkiAlert(e.message))};const symbols={'Salvar e fechar':'✓','Fechar':'×','Excluir':'trash','+ Lembrete vinculado':'bell','+ Flashcard':'cards','Abrir vínculo':'link','Negrito':'B','Itálico':'I','Prévia':'eye','Adicionar imagem':'image','Anexar arquivo':'clip','Remover':'×'};const paths={trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',cards:'M5 4h14v16H5zM8 8h8M8 12h8',link:'M10 13l4-4M8 16l-2 2a4 4 0 0 1-5-5l5-5a4 4 0 0 1 5 0M13 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-5 0',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',image:'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M15 7h.01',clip:'M8 13l7-7a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L13 2'};for(const b of dlg.querySelectorAll('button')){const label=b.textContent.trim(),sym=symbols[label];if(!sym)continue;b.title=label;b.setAttribute('aria-label',label);b.classList.add('editor-icon');if(paths[sym])b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[sym]+'"/></svg>';else b.textContent=sym;const caption=document.createElement('span');caption.className='tool-caption';caption.textContent=({'Salvar e fechar':'Salvar','+ Lembrete vinculado':'Lembrete','+ Flashcard':'Flashcard','Adicionar imagem':'Imagem','Anexar arquivo':'Arquivo'})[label]||label;b.append(caption)}controls.classList.add('editor-actions');dlg.showModal()}
+return o}function flush(){if(pendingAttachments)return Promise.reject(Error('Aguarde o processamento dos anexos.'));clearTimeout(timer);if(!dirty)return chain;dirty=false;const o=snapshot();if(!f.checkValidity()){dirty=true;return Promise.reject(Error('Confira os campos do formulário.'))}chain=chain.catch(()=>{}).then(()=>save(o)).then(()=>{editorStatus.textContent='Salvo'}).catch(e=>{dirty=true;editorStatus.textContent='Falha ao salvar';throw e});return chain}function schedule(){dirty=true;editorStatus.textContent='Salvando…';clearTimeout(timer);timer=setTimeout(()=>{if(!pendingAttachments&&f.checkValidity())flush().catch(e=>hikkiAlert(e.message))},500)}f.oninput=schedule;f.onsubmit=e=>e.preventDefault();const controls=document.createElement('div');controls.className='row';dlg.append(controls);add(controls,'Salvar e fechar',async()=>{dirty=true;await flush();dlg.close();render()},'primary');add(controls,'Fechar',async()=>{await flush();dlg.close();render()});if(true){if(type!=='topic')add(controls,'Excluir',async()=>{if(!get(r.id)&&!dirty){dlg.close();render();return}if(!await hikkiConfirm('Mover para a lixeira?'))return;await flush();await save({...r,...get(r.id),deleted:true});dlg.close();render()},'danger');if(type==='subject')add(controls,'+ Lembrete vinculado',async()=>{dirty=true;await flush();dlg.close();edit('reminder',{link:r.id,date:today(),title:title(get(r.id)||r)})});}dlg.oncancel=e=>{e.preventDefault();flush().then(()=>{dlg.close();render()}).catch(e=>hikkiAlert(e.message))};const symbols={'Salvar e fechar':'✓','Fechar':'×','Excluir':'trash','+ Lembrete vinculado':'bell','+ Flashcard':'cards','Abrir vínculo':'link','Negrito':'B','Itálico':'I','Prévia':'eye','Adicionar imagem':'image','Anexar arquivo':'clip','Remover':'×'};const paths={trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',cards:'M5 4h14v16H5zM8 8h8M8 12h8',link:'M10 13l4-4M8 16l-2 2a4 4 0 0 1-5-5l5-5a4 4 0 0 1 5 0M13 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-5 0',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',image:'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M15 7h.01',clip:'M8 13l7-7a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L13 2'};for(const b of dlg.querySelectorAll('button')){const label=b.textContent.trim(),sym=symbols[label];if(!sym)continue;b.title=label;b.setAttribute('aria-label',label);b.classList.add('editor-icon');if(paths[sym])b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[sym]+'"/></svg>';else b.textContent=sym;const caption=document.createElement('span');caption.className='tool-caption';caption.textContent=({'Salvar e fechar':'Salvar','+ Lembrete vinculado':'Lembrete','+ Flashcard':'Flashcard','Adicionar imagem':'Imagem','Anexar arquivo':'Arquivo'})[label]||label;b.append(caption)}controls.classList.add('editor-actions');dlg.showModal()}
 
 const avaKey='hikkiAvaUrl';let avaBusy=false,avaStatus='';
 function parseAva(raw){if(!raw.includes('BEGIN:VCALENDAR')||!raw.includes('END:VCALENDAR'))throw Error('Arquivo não é um calendário válido');const out=[];let e=null;const un=v=>v.replace(/\\[nN]/g,'\n').replace(/\\([,;\\])/g,'$1');for(const line of raw.replace(/\r?\n[ \t]/g,'').split(/\r?\n/)){if(line==='BEGIN:VEVENT'){e={};continue}if(line==='END:VEVENT'){if(e?.UID&&(e.STATUS==='CANCELLED'||e.SUMMARY&&e.DTSTART))out.push(e);e=null;continue}if(!e)continue;const i=line.indexOf(':');if(i<0)continue;const [k,...params]=line.slice(0,i).split(';');
@@ -2581,7 +3010,28 @@ await write([...items,...labels,...feelings]);dlg.close();render();hikkiAlert('B
 async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')}function lock(){main.classList.remove('notes-space','diary-space');clearCalendarUrls();privateView=false;areaGranted=false;locked=true;main.dataset.tab='0';dlg.close();$('#nav').replaceChildren();main.innerHTML='<h1>Hikki Notes</h1><p>Digite seu PIN</p>';const i=document.createElement('input');i.type='password';main.append(i);add(main,'Desbloquear',async()=>{if(await hash(i.value)===localStorage.getItem('pin')){grantPinSession();locked=false;render();openNotificationMatch();openLinkedNote()}else hikkiAlert('PIN incorreto')},'primary')}
 function updateClock(){const e=$('#studyElapsed'),start=Number(localStorage.getItem('studyStart'));if(e&&start){const n=Math.max(0,Math.floor(((Number(localStorage.getItem('studyPaused'))||Date.now())-start)/1000));e.textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':')}}setInterval(updateClock,1000);function notificationPayload(r){const linked=get(r.link);
 const linkedArea=({note:1,diary:2,subject:4,unit:4,topic:4,flash:4})[linked?.type];
-const visible=r.notificationPrivacy==='public'&&!r.privateReminder&&!areaNeedsPin(3)&&!areaNeedsPin(linkedArea)&&!pinAreas().includes('all');return [visible?(r.title||'Lembrete'):'Hikki Notes',{body:visible?(r.body||'Você tem um lembrete pendente.'):'Você tem um lembrete pendente. Abra o aplicativo para visualizar.',tag:r.id,icon:'./icon-192.png',timestamp:Date.now(),...(linked?.type==='note'&&!r.privateReminder?{data:{noteReminder:r.id}}:{})}]}let checkingAlerts=false;async function checkAlerts(){if(nativeAlerts())return;if(!db||checkingAlerts||!localStorage.getItem('reminderAlerts')||!('Notification'in window)||Notification.permission!=='granted')return;checkingAlerts=true;try{const now=new Date();for(const r of rows.filter(r=>r.type==='reminder'&&!r.deleted&&(!r.id.startsWith('football-')||localStorage.getItem('hikkiTeamAuto')==='1'))){if(r.done||!r.date||!r.time)continue;const due=new Date(r.date+'T'+r.time);const key=r.date+'T'+r.time;if(!Number.isFinite(+due)||due>now||r.alerted===key)continue;const reg=await navigator.serviceWorker?.getRegistration();if(!reg)continue;const latest=get(r.id);if(!latest||latest.deleted||latest.done||latest.date+'T'+latest.time!==key)continue;await reg.showNotification(...notificationPayload(latest));const current=get(r.id);if(current&&!current.deleted&&current.date+'T'+current.time===key)await save({...current,alerted:key})}}catch(e){console.warn(e)}finally{checkingAlerts=false}}setInterval(checkAlerts,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAlerts()});
+const visible=r.notificationPrivacy==='public'&&!r.privateReminder&&!areaNeedsPin(3)&&!areaNeedsPin(linkedArea)&&!pinAreas().includes('all');return [visible?(r.title||'Lembrete'):'Hikki Notes',{body:visible?(r.notificationMessage||r.body||'Você tem um lembrete pendente.'):'Você tem um lembrete pendente. Abra o aplicativo para visualizar.',tag:r.id,icon:'./icon-192.png',timestamp:Date.now(),...(linked?.type==='note'&&!r.privateReminder?{data:{noteReminder:r.id}}:{})}]}let checkingAlerts=false;
+async function checkAlerts(){
+  if(nativeAlerts()||!db||checkingAlerts||!localStorage.getItem('reminderAlerts')||!('Notification' in window)||Notification.permission!=='granted')return;
+  checkingAlerts=true;
+  try{
+    const reg=await navigator.serviceWorker?.getRegistration();
+    if(!reg)return;
+    const now=Date.now();
+    for(const r of rows){
+      if(r.type!=='reminder'||r.deleted||r.done||r.id.startsWith('football-')&&localStorage.getItem('hikkiTeamAuto')!=='1')continue;
+      const due=reminderTimes(r).alert;
+      const key=String(+due);
+      if(!due||+due>now||r.alerted===key||!reminderLead(r)&&r.alerted===r.date+'T'+r.time)continue;
+      const latest=get(r.id);
+      if(!latest||latest.deleted||latest.done||+reminderTimes(latest).alert!==+due)continue;
+      await reg.showNotification(...notificationPayload(latest));
+      const current=get(r.id);
+      if(current&&!current.deleted&&!current.done&&+reminderTimes(current).alert===+due)await save({...current,alerted:key});
+    }
+  }catch(error){console.warn(error)}finally{checkingAlerts=false}
+}
+setInterval(checkAlerts,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAlerts()});
 function settingsFrame(title,back){
   resetDialog();
   dlg.classList.add('space-screen','settings-screen');
@@ -2771,8 +3221,8 @@ function syncNativeAlerts(){
       if(r.type!=='reminder'||r.deleted||r.done||!r.date||!r.time)continue;
       const match=/^football-espn-(\d{1,24})$/.exec(r.id)?.[1];
       if(match&&!auto)continue;
-      const at=new Date(r.date+'T'+r.time);
-      if(!Number.isFinite(+at))continue;
+      const at=reminderTimes(r).alert;
+      if(!at)continue;
       let id=100000+([...r.id].reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt(0))>>>0,0)%1999800000);
       while(used.has(id))id++;
       used.add(id);
