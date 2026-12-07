@@ -61,14 +61,14 @@ test('R63 reopens existing diary, retains legacy duplicates, first image and tag
     await page.getByRole('button',{name:'✎ Complementar'}).click();
     assert.equal(await page.locator('textarea[name=body]').inputValue(),'Texto original');
     await page.locator('textarea[name=body]').fill('Texto original e complemento');
-    await page.locator('input[name=diaryMoodTag][value=Ótimo]').check();
+    await page.getByRole('button',{name:'Saudade',exact:true}).click();
     await page.getByRole('button',{name:'Salvar e fechar'}).click();
     await page.locator('#dialog').waitFor({state:'hidden'});
     const records=await page.evaluate(()=>rows.filter(r=>r.type==='diary'));
     assert.equal(records.length,2);
     assert.equal(records.find(r=>r.id==='legacy-a').body,'Texto original e complemento');
     assert.equal(records.find(r=>r.id==='legacy-a').attachments[0].name,'foto.png');
-    assert.deepEqual(records.find(r=>r.id==='legacy-a').moodTags,['Ótimo']);
+    assert.deepEqual(records.find(r=>r.id==='legacy-a').moodTags,['Saudade']);
     assert.equal(records.find(r=>r.id==='legacy-b').body,'Outro registro legado');
     await page.locator('#nav').getByRole('button',{name:'Notas'}).click();
     await page.getByRole('heading',{name:'Área protegida'}).waitFor();
@@ -408,5 +408,161 @@ test('Backup restores a color registry and image captions without changing the n
       return {color:labelRecord('Arquivo').color,tag:note.tags[0],caption:attachment.caption,paragraph:attachment.paragraph,bytes:await attachment.blob.text()};
     });
     assert.deepEqual(data,{color:'#88aaff',tag:'Arquivo',caption:'Imagem preservada',paragraph:2,bytes:'fixture'});
+  });
+});
+
+test('Diary calendar, timeline and reader preserve the primary record and legacy history',async()=>{
+  const now=new Date().toISOString().slice(0,10);
+  const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Diário',exact:true}).click();
+    await page.getByRole('button',{name:'Próximo mês'}).click();
+    await page.getByRole('button',{name:'Mês anterior'}).click();
+    await page.locator('.diary-calendar-title').click();
+    await page.locator('input[name=month]').fill('2099-03');
+    await page.getByRole('button',{name:'Abrir mês',exact:true}).click();
+    assert.match(await page.locator('.diary-calendar-title').textContent(),/2099/);
+    await page.getByRole('button',{name:'Opções do Diário'}).click();
+    await page.getByRole('button',{name:'Ir para hoje'}).click();
+    await page.locator('.diary-day-card').getByRole('button',{name:'Ler registro'}).click();
+    await page.locator('.diary-reading').getByRole('heading',{name:'Memória principal'}).waitFor();
+    assert.equal(await page.locator('.diary-reading strong').textContent(),'Texto preservado');
+    await page.getByRole('button',{name:'‹ Anterior'}).click();
+    await page.locator('.diary-reading').getByText('Registro histórico da mesma data.').waitFor();
+    assert.equal(await page.locator('#dialog').getByRole('button',{name:'Editar',exact:true}).count(),0);
+    await page.getByRole('button',{name:'Voltar',exact:true}).click();
+    await page.getByRole('button',{name:'Linha do tempo'}).click();
+    assert.deepEqual(await page.locator('.diary-timeline-card h2').allTextContents(),['Memória principal','Versão antiga','Ontem']);
+    await page.getByRole('button',{name:'Pesquisar no Diário'}).click();
+    await page.getByRole('searchbox',{name:'Pesquisar no Diário'}).fill('antiga');
+    assert.deepEqual(await page.locator('.diary-timeline-card h2').allTextContents(),['Versão antiga']);
+  },{seed:[
+    {id:'p',type:'diary',date:now,created:1,title:'Memória principal',body:'**Texto preservado**',mood:'Bem'},
+    {id:'l',type:'diary',date:now,created:2,title:'Versão antiga',body:'Histórico preservado'},
+    {id:'o',type:'diary',date:yesterday,created:1,title:'Ontem'}
+  ]});
+});
+
+test('Diary feelings fit two measured rows and keep hidden selections independent of mood',async()=>{
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Diário',exact:true}).click();
+    await page.getByRole('button',{name:'Escrever registro'}).click();
+    await page.getByRole('textbox',{name:'Título do registro'}).fill('Um novo dia');
+    await page.getByRole('button',{name:'Bem',exact:true}).click();
+    const visibleRows=()=>page.locator('.diary-feeling-list').evaluate(list=>
+      new Set([...list.children].filter(child=>!child.hidden).map(child=>child.offsetTop)).size);
+    assert.ok(await visibleRows()<=2);
+    await page.getByRole('button',{name:'Mostrar todos os sentimentos'}).click();
+    await page.getByRole('button',{name:'Alívio',exact:true}).click();
+    await page.getByRole('button',{name:'Recolher sentimentos'}).click();
+    await page.getByText('1 sentimento selecionado',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Criar novo sentimento'}).click();
+    await page.getByRole('button',{name:'Criar sentimento',exact:true}).click();
+    await page.getByText('Informe um nome.',{exact:true}).waitFor();
+    await page.getByLabel('Nome do sentimento').fill(' saUDAde ');
+    await page.getByRole('button',{name:'Criar sentimento',exact:true}).click();
+    await page.getByText('Esse sentimento já existe.',{exact:true}).waitFor();
+    const custom='Serenidade depois de uma tarde silenciosa no parque';
+    await page.getByLabel('Nome do sentimento').fill(custom);
+    await page.getByRole('button',{name:'Criar sentimento',exact:true}).click();
+    await page.getByRole('button',{name:custom,exact:true}).click();
+    await page.setViewportSize({width:320,height:720});
+    await page.getByRole('button',{name:'Recolher sentimentos'}).click();
+    assert.ok(await visibleRows()<=2);
+    assert.ok(await page.locator('.diary-feeling-list').evaluate(list=>list.scrollWidth<=list.clientWidth));
+    await page.getByRole('button',{name:'Salvar e fechar'}).click();
+    await page.locator('#dialog').waitFor({state:'hidden'});
+    await page.reload();
+    await page.locator('#nav').getByRole('button',{name:'Diário',exact:true}).click();
+    await page.getByRole('button',{name:'Continuar escrevendo'}).click();
+    await page.getByText('2 sentimentos selecionados',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Bem',exact:true}).getAttribute('aria-pressed'),'true');
+    const state=await page.evaluate(()=>({count:active('diary').length,values:active('diary')[0].moodTags,registry:active('diaryFeeling').length}));
+    assert.deepEqual(state,{count:1,values:['Alívio',custom],registry:1});
+    await page.getByRole('button',{name:'Salvar e fechar'}).click();
+    await page.locator('#dialog').waitFor({state:'hidden'});
+    const download=page.waitForEvent('download');
+    await page.evaluate(()=>{backup()});
+    const archive=await download;
+    const bytes=[...await readFile(await archive.path())];
+    const result=await page.evaluate(async raw=>JSON.parse(await unpackBackup(new Blob([Uint8Array.from(raw)]))),bytes);
+    assert.deepEqual(result.diaryFeelings,[custom]);
+    assert.deepEqual(result.items.find(item=>item.type==='diary').moodTags,['Alívio',custom]);
+  });
+});
+
+test('Diary viewer confirms removal and promotes the next available photo after reopening',async()=>{
+  const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP49OnTfwAJKAPrpGKY6QAAAABJRU5ErkJggg==','base64');
+  await openApp(async page=>{
+    await page.locator('#nav').getByRole('button',{name:'Diário',exact:true}).click();
+    await page.getByRole('button',{name:'Escrever registro'}).click();
+    await page.getByRole('textbox',{name:'Título do registro'}).fill('Três fotos');
+    const picker=page.locator('input[type=file][aria-label="Adicionar fotos"]');
+    await picker.setInputFiles(['capa.png','meio.png','ultima.png'].map(name=>({name,mimeType:'image/png',buffer:pixel})));
+    await page.getByRole('button',{name:'Abrir foto 3',exact:true}).waitFor();
+    await picker.setInputFiles([]);
+    assert.equal(await page.locator('.diary-photo-grid img').count(),3);
+    assert.equal(await page.getByRole('button',{name:'Remover foto do registro'}).count(),0);
+    await page.getByRole('button',{name:'Abrir foto 1, capa'}).click();
+    await page.getByRole('button',{name:'Próxima ›'}).click();
+    await page.locator('.diary-viewer h2').getByText('2 / 3',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'‹ Anterior'}).click();
+    await page.getByRole('button',{name:'Remover foto do registro'}).click();
+    await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+    await page.locator('.diary-viewer h2').getByText('1 / 3',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Remover foto do registro'}).click();
+    await page.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await page.locator('.diary-viewer h2').getByText('1 / 2',{exact:true}).waitFor();
+    await page.locator('.diary-viewer').getByRole('button',{name:'Fechar',exact:true}).click();
+    await page.getByRole('button',{name:'Salvar e fechar'}).click();
+    await page.locator('#dialog').waitFor({state:'hidden'});
+    await page.reload();
+    await page.locator('#nav').getByRole('button',{name:'Diário',exact:true}).click();
+    await page.locator('.diary-day-card').getByText('2 memórias',{exact:false}).waitFor();
+    const download=page.waitForEvent('download');
+    await page.evaluate(()=>{backup()});
+    const archive=await download;
+    const bytes=[...await readFile(await archive.path())];
+    await page.locator('.hikki-message button').click();
+    await page.getByRole('button',{name:'Ler registro'}).click();
+    await page.getByRole('button',{name:/Galeria de memórias/}).click();
+    assert.equal(await page.locator('.diary-viewer>img').getAttribute('alt'),'meio.png');
+    for(const remaining of [1,0]){
+      await page.getByRole('button',{name:'Remover foto do registro'}).click();
+      await page.getByRole('button',{name:'Confirmar',exact:true}).click();
+      if(remaining)await page.locator('.diary-viewer h2').getByText('1 / 1',{exact:true}).waitFor();
+    }
+    await page.locator('.diary-viewer').waitFor({state:'hidden'});
+    assert.equal(await page.locator('.diary-reading .diary-cover').count(),0);
+    assert.deepEqual(await page.evaluate(()=>active('diary')[0].attachments),[]);
+    await page.locator('#dialog').getByRole('button',{name:'Voltar'}).click();
+    await page.evaluate(raw=>{
+      window.restoreDiaryForTest=restore(new Blob([Uint8Array.from(raw)]));
+    },bytes);
+    await page.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await page.evaluate(()=>window.restoreDiaryForTest);
+    await page.locator('.hikki-message button').click();
+    await page.locator('.diary-day-card').getByText('2 memórias',{exact:false}).waitFor();
+    assert.deepEqual(await page.evaluate(async()=>Promise.all(active('diary')[0].attachments.map(async attachment=>({
+      name:attachment.name,bytes:[...new Uint8Array(await attachment.blob.arrayBuffer())]
+    })))),['meio.png','ultima.png'].map(name=>({name,bytes:[...pixel]})));
+  });
+});
+
+test('Harmony is opt-in and resolves distinct palette tokens for all five tabs',async()=>{
+  await openApp(async page=>{
+    await page.getByRole('button',{name:'Ajustes'}).click();
+    await page.getByRole('button',{name:/^Aparência/}).click();
+    await page.getByRole('button',{name:/Harmony Edition/}).click();
+    await page.getByRole('button',{name:'Voltar',exact:true}).click();
+    await page.getByRole('button',{name:'Voltar',exact:true}).click();
+    const palettes=[];
+    for(const tab of ['Início','Notas','Diário','Lembretes','Estudos']){
+      await page.locator('#nav').getByRole('button',{name:tab,exact:true}).click();
+      palettes.push(await page.evaluate(()=>['--bg','--card','--accent'].map(token=>getComputedStyle(document.documentElement).getPropertyValue(token))));
+    }
+    assert.equal(new Set(palettes.map(x=>x[0])).size,5);
+    assert.equal(new Set(palettes.map(x=>x[1])).size,5);
+    assert.equal(palettes[2][2].trim(),'#f4bfdc');
   });
 });

@@ -1,7 +1,7 @@
 'use strict';
 
 const APP_VERSION='2.0.0-rc.2';
-const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const date=d=>{d=new Date(d??Date.now());return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};const today=()=>date();const uid=()=>crypto.randomUUID();let db,rows=[],tab=0,day=today(),month=new Date(),query='',folder='',subject='',unit='',review=0,locked=false,favoritesOnly=false;const tabs=['Início','Notas','Diário','Lembretes','Estudos'],icons=['<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>','<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M12 8h5m-5 4h5"/>','<path d="M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-2-1-6-2-10 1z"/>','<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4"/>','<path d="m2 9 10-5 10 5-10 5zM6 11v6c4 3 8 3 12 0v-6M22 9v7"/>'];const types={note:'Anotação',diary:'Registro',reminder:'Lembrete',subject:'Matéria',unit:'Unidade',topic:'Conteúdo',flash:'Flashcard',folder:'Pasta',session:'Sessão',noteLabel:'Etiqueta'};const active=t=>rows.filter(r=>r.type===t&&!r.deleted&&!hiddenByParent(r)&&recordVisible(r));function hiddenByParent(r){const seen=new Set([r.id]);while(r.parent){if(seen.has(r.parent))return true;seen.add(r.parent);r=get(r.parent);if(!r||r.deleted)return true}return false};const get=id=>rows.find(r=>r.id===id);const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});async function load(){rows=await req(db.transaction('items').objectStore('items').getAll())}async function write(items){await new Promise((ok,no)=>{const tx=db.transaction('items','readwrite');items.forEach(r=>tx.objectStore('items').put(r));tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)});await load();syncNativeAlerts().catch(console.warn)}async function save(r){
+const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const date=d=>{d=new Date(d??Date.now());return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};const today=()=>date();const uid=()=>crypto.randomUUID();let db,rows=[],tab=0,day=today(),month=new Date(),query='',folder='',subject='',unit='',review=0,locked=false,favoritesOnly=false;const tabs=['Início','Notas','Diário','Lembretes','Estudos'],icons=['<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>','<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M12 8h5m-5 4h5"/>','<path d="M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-2-1-6-2-10 1z"/>','<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4"/>','<path d="m2 9 10-5 10 5-10 5zM6 11v6c4 3 8 3 12 0v-6M22 9v7"/>'];const types={note:'Anotação',diary:'Registro',reminder:'Lembrete',subject:'Matéria',unit:'Unidade',topic:'Conteúdo',flash:'Flashcard',folder:'Pasta',session:'Sessão',noteLabel:'Etiqueta',diaryFeeling:'Sentimento'};const active=t=>rows.filter(r=>r.type===t&&!r.deleted&&!hiddenByParent(r)&&recordVisible(r));function hiddenByParent(r){const seen=new Set([r.id]);while(r.parent){if(seen.has(r.parent))return true;seen.add(r.parent);r=get(r.parent);if(!r||r.deleted)return true}return false};const get=id=>rows.find(r=>r.id===id);const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});async function load(){rows=await req(db.transaction('items').objectStore('items').getAll())}async function write(items){await new Promise((ok,no)=>{const tx=db.transaction('items','readwrite');items.forEach(r=>tx.objectStore('items').put(r));tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)});await load();syncNativeAlerts().catch(console.warn)}async function save(r){
   const record={...r,updated:Date.now()};
   if(record.type!=='diary'||record.deleted){await write([record]);return}
   await new Promise((resolve,reject)=>{
@@ -20,7 +20,7 @@ const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const es
     tx.onabort=()=>reject(conflict?Error('Já existe um registro nessa data. Abra-o para complementar.'):tx.error);
   });
   await load();
-}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
+}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
   const value=String(text||'').trim();
   if(value.length<=limit)return value;
   const prefix=value.slice(0,limit+1);
@@ -31,7 +31,7 @@ function diaryEntries(d){return active('diary').filter(r=>r.date===d).sort((a,b)
 function diaryPhoto(entries){
   return entries.flatMap(r=>r.attachments||[]).find(a=>a.blob instanceof Blob&&a.blob.type.startsWith('image/'));
 }
-function openDiary(d){edit('diary',diaryEntries(d)[0]||{date:d})}
+function openDiary(d){diaryEditor(diaryEntries(d)[0]||{date:d})}
 function upcoming(r){return !r.done&&!!r.date&&!isOverdue(r)}
 function item(r){const c=card(`<strong>${esc(title(r))}</strong><p class="muted">${formatted(shortPreview(r.body,160))}</p><small>${esc(r.type==='diary'?[r.date,...new Set([r.mood,...(r.moodTags||[])].filter(Boolean))].join(' · '):r.category||r.date||'')}</small>`);const a=document.createElement('div');a.className='row';c.append(a);add(a,'Abrir',()=>edit(r.type,r));if(['note','diary','topic','subject'].includes(r.type)){add(a,'+ Lembrete',()=>edit('reminder',{link:r.id,date:today(),title:title(r)}));const related=active('reminder').filter(x=>!x.privateReminder&&x.link===r.id);if(related.length)add(a,'Lembretes ('+related.length+')',()=>{resetDialog();related.forEach(x=>add(dlg,title(x),()=>{dlg.close();edit('reminder',x)}));add(dlg,'Fechar',()=>dlg.close());dlg.showModal()})}if(r.type==='note'&&r.tasks){const list=document.createElement('div');r.tasks.split('\n').filter(Boolean).forEach((line,i)=>{const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.className='check';cb.checked=/^\[x\]/i.test(line);label.append(cb,document.createTextNode(' '+line.replace(/^\[[ x]\]\s*/i,'')));cb.onchange=act(async()=>{const latest=get(r.id);const lines=latest.tasks.split('\n').filter(Boolean);lines[i]=(cb.checked?'[x] ':'[ ] ')+lines[i].replace(/^\[[ x]\]\s*/i,'');await save({...latest,tasks:lines.join('\n')});render()});list.append(label)});c.append(list)}if(r.type==='reminder'){const meta=document.createElement('p');meta.className='muted';meta.textContent=[r.date,r.time,r.notificationPrivacy==='public'?'Notificação pública':'Notificação privada',({high:'Prioridade alta',normal:'Prioridade normal',low:'Prioridade baixa'})[r.priority],r.link&&get(r.link)&&recordVisible(get(r.link))&&!hiddenByParent(get(r.link))&&!get(r.link).deleted?'Vinculado: '+title(get(r.link)):''].filter(Boolean).join(' · ');c.append(meta);if(r.link&&get(r.link)&&recordVisible(get(r.link))&&!get(r.link).deleted&&!hiddenByParent(get(r.link)))add(a,'Abrir vínculo',()=>{const x=get(r.link);edit(x.type,x)});}if(r.type==='reminder'&&r.done)add(a,'Reabrir',async()=>{if(r.repeat&&r.repeat!=='none'&&!await hikkiConfirm('A próxima ocorrência continuará existindo. Reabrir esta?'))return;await save({...r,done:false,completed:null,alerted:null});render()});if(r.type==='reminder'&&!r.done){add(a,'Concluir',()=>complete(r));add(a,'Adiar 1 dia',async()=>{await save({...r,date:shift(r.date,1)});render()})}return c}function isOverdue(r){return !!r.date&&(r.date<today()||(r.date===today()&&!!r.time&&new Date(r.date+'T'+r.time)<new Date()))}function shift(d,n){const x=new Date((d||today())+'T12:00:00');x.setDate(x.getDate()+n);return date(x)}const completing=new Set();async function complete(r){if(completing.has(r.id))return;const completionId=r.id;completing.add(completionId);try{r=get(r.id);if(!r||r.done||r.deleted)return;const out=[{...r,done:true,completed:Date.now()}];if(r.repeat&&r.repeat!=='none'&&!r.nextOccurrence){let d=r.date||today();if(r.repeat==='monthly'){const x=new Date(d+'T12:00:00'),n=r.monthlyDay||x.getDate();out[0].monthlyDay=n;x.setDate(1);x.setMonth(x.getMonth()+1);x.setDate(Math.min(n,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));d=date(x)}else d=shift(d,r.repeat==='custom'?Math.max(1,Math.min(365,Math.floor(Number(r.interval)||1))):r.repeat==='weekly'?7:1);const next=uid();out[0].nextOccurrence=next;out.push({...r,monthlyDay:out[0].monthlyDay,id:next,nextOccurrence:null,date:d,done:false,completed:null,alerted:null})}await write(out);render()}finally{completing.delete(completionId)}}let calendarUrls=[];function clearCalendarUrls(){calendarUrls.forEach(u=>URL.revokeObjectURL(u));calendarUrls=[]}
 const themes={
@@ -40,7 +40,8 @@ const themes={
   ocean:['Ocean','#101e30','#203751','#a5cfff'],
   ember:['Ember','#261918','#442c26','#ffbc9c'],
   sakura:['Sakura','#271a29','#442d42','#fac1df'],
-  monochrome:['Monochrome','#191a1b','#2d3032','#e1e4e6']
+  monochrome:['Monochrome','#191a1b','#2d3032','#e1e4e6'],
+  harmony:['Harmony','#18212b','#283542','#c3d5e7']
 };
 function currentTheme(){const theme=localStorage.getItem('hikkiTheme');return Object.hasOwn(themes,theme)?theme:'forest'}
 function applyTheme(){
@@ -257,7 +258,7 @@ function subjectTopics(id){
   return active('topic').filter(record=>units.has(record.parent));
 }
 
-function render(){clearCalendarUrls();main.classList.remove('notes-space');if(locked)return;if(folder&&(!get(folder)||get(folder).deleted||hiddenByParent(get(folder))))folder='';if(subject&&(!get(subject)||get(subject).deleted)){subject='';unit=''}if(unit&&(!get(unit)||get(unit).deleted))unit='';$('#nav').replaceChildren(...tabs.map((t,i)=>{const b=button('',()=>go(i),i===tab?'active':'');b.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[i]}</svg>${t}`;b.setAttribute("aria-current",i===tab?"page":"false");return b}));main.dataset.tab=String(tab);document.documentElement.dataset.area=String(tab);if(areaNeedsPin(tab)&&!pinSession()&&!areaGranted){areaGate();return}heading(tabs[tab],['Seu espaço pessoal','Ideias, projetos e pensamentos','Um espaço para suas memórias','Organize seus compromissos','Acompanhe seu aprendizado'][tab]);if(tab===0){homeView();return}if(tab===1)notesView();if(tab===2)diaryView();if(tab===3){reminderView()}if(tab===4){study()}}
+function render(){clearCalendarUrls();main.classList.remove('notes-space','diary-space');if(locked)return;if(folder&&(!get(folder)||get(folder).deleted||hiddenByParent(get(folder))))folder='';if(subject&&(!get(subject)||get(subject).deleted)){subject='';unit=''}if(unit&&(!get(unit)||get(unit).deleted))unit='';$('#nav').replaceChildren(...tabs.map((t,i)=>{const b=button('',()=>go(i),i===tab?'active':'');b.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[i]}</svg>${t}`;b.setAttribute("aria-current",i===tab?"page":"false");return b}));main.dataset.tab=String(tab);document.documentElement.dataset.area=String(tab);if(areaNeedsPin(tab)&&!pinSession()&&!areaGranted){areaGate();return}heading(tabs[tab],['Seu espaço pessoal','Ideias, projetos e pensamentos','Um espaço para suas memórias','Organize seus compromissos','Acompanhe seu aprendizado'][tab]);if(tab===0){homeView();return}if(tab===1)notesView();if(tab===2)diaryView();if(tab===3){reminderView()}if(tab===4){study()}}
 let noteTag='';
 const noteKinds={notebook:'Caderninho',list:'Lista',dual:'Dupla',board:'Mural',table:'Tabela',script:'Roteiro'};
 const noteStyle={
@@ -1191,28 +1192,29 @@ function calendarSurface(container,shown,selected,changeMonth,selectDate,records
     const value=date(new Date(shown.getFullYear(),shown.getMonth(),i));
     const records=recordsFor(value);
     const photo=withPhotos?diaryPhoto(records):null;
+    const mood=withPhotos?diaryMoods.find(([name])=>name===records[0]?.mood):null;
     const dayButton=button('',()=>selectDate(value),'memory-day');
     dayButton.classList.toggle('selected',selected===value);
     dayButton.classList.toggle('has-entry',!!records.length);
     dayButton.classList.toggle('has-photo',!!photo);
     dayButton.setAttribute('aria-pressed',String(selected===value));
-    dayButton.setAttribute('aria-label',value+' — '+records.length+' registro(s)');
+    dayButton.setAttribute('aria-label',value+' — '+records.length+' registro(s)'+(mood?' — '+mood[0]:''));
+    if(mood)dayButton.style.setProperty('--mood',mood[2]);
     const number=document.createElement('span');
     number.className='day-number';
     number.textContent=i;
     if(photo){
-      const url=URL.createObjectURL(photo.blob);
-      calendarUrls.push(url);
       const image=document.createElement('img');
-      image.src=url;
       image.alt='';
       image.loading='lazy';
+      attachDiaryImage(image,photo.blob,calendarUrls,true);
       dayButton.append(image);
     }
     dayButton.append(number);
     grid.append(dayButton);
   }
   frame.append(header,grid);
+  return frame;
 }
 function segmented(container,options,current,select){
   const bar=document.createElement('div');
@@ -1224,38 +1226,667 @@ function segmented(container,options,current,select){
   }
   container.append(bar);
 }
+const diaryMoods=[
+  ['Ótimo','😄','#b7d996'],['Bem','🙂','#a5d7bb'],['Neutro','😐','#cdb8e7'],
+  ['Triste','😔','#e0adc5'],['Difícil','😣','#e9aaa7']
+];
+const diaryDefaultFeelings=['Saudade','Carinho','Orgulho','Gratidão','Cansaço','Ansiedade','Esperança','Frustração','Tranquilidade','Solidão','Empolgação','Alívio'];
+const diaryFeelingColors=['#e9b6d5','#bcb3eb','#9fd5c6','#e7c68b','#a9c7ed','#ecb9ad'];
+const diaryFeelingKey=name=>normalizeSearch(name).trim().replace(/\s+/g,' ');
+function diaryFeelings(record){
+  return [...new Map((Array.isArray(record?.moodTags)?record.moodTags:[])
+    .filter(name=>typeof name==='string'&&name.trim())
+    .map(name=>[diaryFeelingKey(name),name])).values()];
+}
+function diaryFeelingNames(current){
+  const names=[...diaryDefaultFeelings,...active('diaryFeeling').map(r=>r.title),
+    ...active('diary').flatMap(diaryFeelings),...diaryFeelings(current)];
+  const unique=new Map();
+  for(const name of names){
+    const key=diaryFeelingKey(name);
+    if(key&&!unique.has(key))unique.set(key,name);
+  }
+  return [...unique.values()];
+}
+function diaryFeelingChip(name,control){
+  const element=control||document.createElement('span');
+  element.className='diary-feeling';
+  let code=0;
+  for(const char of diaryFeelingKey(name))code=(Math.imul(31,code)+char.codePointAt(0))>>>0;
+  element.style.setProperty('--feeling',diaryFeelingColors[code%diaryFeelingColors.length]);
+  element.textContent=name;
+  return element;
+}
+function diaryFeelingSummary(container,record){
+  const feelings=diaryFeelings(record);
+  if(!feelings.length)return;
+  const group=document.createElement('div');
+  group.className='diary-feeling-summary';
+  for(const feeling of feelings)group.append(diaryFeelingChip(feeling));
+  container.append(group);
+}
+function diaryMood(record,words=false){
+  const mood=diaryMoods.find(([name])=>name===record?.mood);
+  if(!mood)return null;
+  const item=document.createElement('span');
+  item.className='diary-mood-mark';
+  item.style.setProperty('--mood',mood[2]);
+  item.setAttribute('aria-label','Humor: '+mood[0]);
+  item.textContent=mood[1]+(words?' '+mood[0]:'');
+  return item;
+}
+const diaryThumbnails=new WeakMap();
+let diaryThumbnailQueue=Promise.resolve();
+function attachDiaryImage(image,blob,urls,thumbnail=false){
+  const assign=source=>{
+    const url=URL.createObjectURL(source);
+    urls.push(url);
+    image.src=url;
+  };
+  if(!thumbnail){assign(blob);return}
+  const load=()=>{
+    if(!image.isConnected)return;
+    let pending=diaryThumbnails.get(blob);
+    if(!pending){
+      pending=diaryThumbnailQueue.then(async()=>{
+        const bitmap=await createImageBitmap(blob);
+        try{
+          const scale=Math.min(1,240/Math.max(bitmap.width,bitmap.height));
+          const canvas=document.createElement('canvas');
+          canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+          canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+          canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+          return await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.8))||blob;
+        }finally{bitmap.close()}
+      }).catch(()=>blob);
+      diaryThumbnailQueue=pending;
+      diaryThumbnails.set(blob,pending);
+    }
+    pending.then(source=>{if(image.isConnected)assign(source)});
+  };
+  if('IntersectionObserver'in window){
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load()}
+    },{rootMargin:'60px'});
+    observer.observe(image);
+  }else requestAnimationFrame(load);
+}
+function diaryPhotos(record){
+  return (record?.attachments||[]).filter(a=>a.blob instanceof Blob&&a.blob.type.startsWith('image/'));
+}
+function diaryDateLabel(value){
+  if(!value)return 'Sem data';
+  const label=shortDate(value,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  return label.charAt(0).toUpperCase()+label.slice(1);
+}
+function diaryIconButton(content,label,action){
+  const control=button('',action,'diary-icon');
+  control.innerHTML=content;
+  control.setAttribute('aria-label',label);
+  return control;
+}
+function diaryNotesOrder(a,b){
+  return (b.date||'').localeCompare(a.date||'')||(a.created||0)-(b.created||0)||a.id.localeCompare(b.id);
+}
+function diaryMenu(back){
+  const panel=notesSubdialog('Opções do Diário');
+  panel.classList.add('diary-popover');
+  add(panel,'Ir para hoje',()=>{
+    panel.close();
+    day=today();month=new Date();diaryMode='calendar';diarySearch=false;query='';render();
+  });
+  add(panel,'Escolher mês e ano',()=>{panel.close();diaryJumpMonth()});
+  if(back)add(panel,'Voltar à leitura',()=>{panel.close();back()});
+}
+function diaryJumpMonth(){
+  const panel=notesSubdialog('Escolher mês e ano');
+  panel.classList.add('diary-popover');
+  const chooser=field('month','Mês e ano',date(month).slice(0,7),'month');
+  panel.append(chooser);
+  add(panel,'Abrir mês',()=>{
+    const value=chooser.querySelector('input').value;
+    if(!/^\d{4}-\d{2}$/.test(value))throw Error('Escolha um mês e um ano.');
+    month=new Date(value+'-01T12:00:00');
+    diaryMode='calendar';query='';diarySearch=false;
+    panel.close();render();
+  },'primary');
+}
+let diarySearch=false;
+function diarySummary(record,timeline=false){
+  const surface=document.createElement('article');
+  surface.className='diary-day-card'+(timeline?' diary-timeline-card':'');
+  const top=document.createElement('div');
+  top.className='diary-card-top';
+  const stamp=document.createElement('small');
+  stamp.textContent=timeline?'Registro pessoal':diaryDateLabel(record.date);
+  top.append(stamp);
+  const mood=diaryMood(record);
+  if(mood)top.append(mood);
+  const heading=document.createElement('h2');
+  heading.textContent=title(record);
+  const excerpt=document.createElement('p');
+  excerpt.textContent=shortPreview(String(record.body||'').replace(/(^|\n)#{1,3} /g,'$1').replaceAll('**',''),132);
+  surface.append(top,heading);
+  if(excerpt.textContent)surface.append(excerpt);
+  diaryFeelingSummary(surface,record);
+  const photos=diaryPhotos(record);
+  if(photos.length){
+    const badge=document.createElement('small');
+    badge.className='diary-photo-count';
+    badge.textContent=photos.length===1?'▧ 1 memória':'▧ '+photos.length+' memórias';
+    surface.append(badge);
+  }
+  const actions=document.createElement('div');
+  actions.className='diary-day-actions';
+  add(actions,'Ler registro',()=>diaryReader(record.id),'diary-text-action');
+  if(!timeline&&diaryEntries(record.date)[0]?.id===record.id)add(actions,'Continuar escrevendo',()=>diaryEditor(record),'diary-action');
+  surface.append(actions);
+  return surface;
+}
 function diaryView(){
+  main.classList.add('diary-space');
+  main.replaceChildren();
+  const header=document.createElement('div');
+  header.className='diary-heading';
+  header.innerHTML='<div><h1>Diário.</h1><p>Um espaço que é só seu.</p></div>';
+  const searchButton=diaryIconButton('⌕','Pesquisar no Diário',()=>{
+    diarySearch=!diarySearch;
+    if(!diarySearch)query='';
+    render();
+    if(diarySearch)main.querySelector('input[type=search]')?.focus();
+  });
+  searchButton.setAttribute('aria-expanded',String(diarySearch));
+  const controls=document.createElement('div');
+  controls.append(searchButton,diaryIconButton('⋯','Opções do Diário',()=>diaryMenu()));
+  header.append(controls);main.append(header);
+  if(diarySearch){
+    const entry=document.createElement('input');
+    entry.type='search';
+    entry.placeholder='Pesquisar lembranças…';
+    entry.setAttribute('aria-label','Pesquisar no Diário');
+    entry.value=query;
+    entry.oninput=()=>{query=entry.value;render();main.querySelector('input[type=search]')?.focus()};
+    main.append(entry);
+  }
   segmented(main,[['calendar','Calendário'],['timeline','Linha do tempo']],diaryMode,value=>{diaryMode=value;render()});
-  search();
-  const records=active('diary');
-  if(diaryMode==='calendar'&&!query)calendarSurface(main,month,day,value=>{month=value;render()},value=>{day=value;render()},diaryEntries,true);
-  const entries=records.filter(record=>query?match(record):diaryMode==='timeline'||record.date===day);
-  entries.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(a.created||0)-(b.created||0));
-  sectionHeader(main,diaryMode==='calendar'&&!query?shortDate(day):'Minhas memórias',diaryEntries(day).length?'Complementar registro':'+ Registro',()=>openDiary(day));
-  if(!entries.length){
-    tile(main,'<h2>Uma página em branco.</h2><p>Nenhum registro nesta visualização.</p>','diary-empty');
+  if(diaryMode==='timeline'||query){
+    const records=active('diary').filter(r=>!query||match(r)).sort(diaryNotesOrder);
+    const timeline=document.createElement('div');
+    timeline.className='diary-timeline';
+    for(const r of records){
+      const row=document.createElement('div');
+      const stamp=document.createElement('time');
+      stamp.dateTime=r.date||'';
+      stamp.innerHTML='<strong>'+esc(r.date?.slice(-2)||'—')+'</strong><small>'+
+        esc(r.date?shortDate(r.date,{month:'short'}):'Sem data')+'</small>';
+      row.append(stamp,diarySummary(r,true));
+      timeline.append(row);
+    }
+    if(!records.length)tile(main,'<h2>'+ (query?'Nenhum registro encontrado.':'Suas memórias aparecem aqui.')+'</h2>','diary-empty');
+    else main.append(timeline);
     return;
   }
-  for(const record of entries){
-    const card=item(record);
-    card.classList.add('diary-memory');
-    if(diaryMode==='timeline'){
-      const stamp=document.createElement('div');
-      stamp.className='date-chip';
-      stamp.textContent=record.date?shortDate(record.date,{day:'numeric',month:'short'}):'Sem data';
-      card.prepend(stamp);
+  const calendar=calendarSurface(main,month,day,value=>{month=value;render()},value=>{day=value;render()},diaryEntries,true);
+  const heading=calendar.querySelector('.calendar-head strong');
+  heading.replaceWith(button(heading.textContent,diaryJumpMonth,'diary-calendar-title'));
+  const entries=diaryEntries(day);
+  if(entries.length){
+    main.append(diarySummary(entries[0]));
+    if(entries.length>1){
+      const old=document.createElement('details');
+      old.className='diary-legacy';
+      const label=document.createElement('summary');
+      label.textContent='Registros antigos desta data ('+(entries.length-1)+')';
+      old.append(label);
+      for(const record of entries.slice(1))old.append(diarySummary(record,true));
+      main.append(old);
     }
-    const photo=diaryPhoto([record]);
-    if(photo){
-      const image=document.createElement('img');
-      image.className='memory-cover';
-      image.alt='Capa do registro';
-      image.loading='lazy';
-      image.src=URL.createObjectURL(photo.blob);
-      calendarUrls.push(image.src);
-      card.prepend(image);
-    }
+  }else{
+    const blank=tile(main,'<small>'+esc(diaryDateLabel(day))+'</small><span class="diary-empty-icon">'+tabIcon(2)+
+      '</span><h2>Uma página em branco.</h2><p>O que você gostaria de guardar de hoje?</p>','diary-empty');
+    add(blank,'Escrever registro',()=>openDiary(day),'diary-action');
   }
+}
+function diaryFrame(label,back,kind){
+  settingsFrame(label,back);
+  dlg.classList.add('diary-screen','diary-'+kind);
+  return dlg.querySelector('.screen-head');
+}
+function diaryPhotoViewer(images,index,remove){
+  if(!images.length)return;
+  const panel=notesSubdialog('Memórias do dia');
+  panel.classList.add('diary-screen','diary-viewer');
+  const header=panel.querySelector('.notes-panel-head');
+  const title=header.querySelector('h2');
+  const img=document.createElement('img');
+  const controls=document.createElement('div');
+  controls.className='diary-photo-navigation';
+  panel.append(img,controls);
+  let currentUrl;
+  const previous=button('‹ Anterior',()=>{index--;draw()},'diary-text-action');
+  const next=button('Próxima ›',()=>{index++;draw()},'diary-text-action');
+  controls.append(previous,next);
+  if(remove){
+    const trash=diaryIconButton('<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v8m4-8v8"/></svg>',
+      'Remover foto do registro',async()=>{
+        if(!await hikkiConfirm('Remover esta foto do registro? A foto original será mantida no aparelho.'))return;
+        await remove(images[index]);
+        images.splice(index,1);
+        if(!images.length){panel.close();return}
+        index=Math.min(index,images.length-1);
+        draw();
+      });
+    header.append(trash);
+  }
+  function draw(){
+    if(currentUrl)URL.revokeObjectURL(currentUrl);
+    currentUrl=URL.createObjectURL(images[index].blob);
+    img.src=currentUrl;
+    img.alt=images[index].name||'Foto do Diário';
+    title.textContent=(index+1)+' / '+images.length;
+    previous.disabled=index===0;
+    next.disabled=index===images.length-1;
+  }
+  function closeWithDiary(){if(!dlg.open&&panel.open)panel.close()}
+  dlg.addEventListener('close',closeWithDiary);
+  panel.addEventListener('close',()=>{
+    if(currentUrl)URL.revokeObjectURL(currentUrl);
+    dlg.removeEventListener('close',closeWithDiary);
+  },{once:true});
+  draw();
+}
+function diaryReader(id){
+  const record=get(id);
+  if(!record||record.deleted||locked||!recordVisible(record))return;
+  const head=diaryFrame('Minhas memórias',()=>dlg.close(),'reader');
+  const photos=diaryPhotos(record);
+  const writable=!record.date||diaryEntries(record.date)[0]?.id===id;
+  if(writable)head.append(button('Editar',()=>diaryEditor(record),'diary-text-action'));
+  const article=document.createElement('article');
+  article.className='diary-reading';
+  if(photos.length){
+    const cover=document.createElement('img');
+    cover.className='diary-cover';
+    cover.alt='Capa do registro';
+    attachDiaryImage(cover,photos[0].blob,dialogUrls);
+    article.append(cover);
+  }
+  const meta=document.createElement('small');
+  meta.textContent=diaryDateLabel(record.date);
+  const heading=document.createElement('h1');
+  heading.textContent=title(record);
+  article.append(meta,heading);
+  const mood=diaryMood(record,true);
+  if(mood)article.append(mood);
+  diaryFeelingSummary(article,record);
+  const text=document.createElement('div');
+  text.className='diary-reading-text';
+  text.innerHTML=renderNoteMarkdown(record.body||'');
+  article.append(text);
+  const attachments=(record.attachments||[]).filter(a=>!photos.includes(a));
+  for(const attachment of attachments){
+    const file=document.createElement('a');
+    file.href=URL.createObjectURL(attachment.blob);
+    dialogUrls.push(file.href);
+    file.download=attachment.name;
+    file.textContent=attachment.name;
+    article.append(file);
+  }
+  let readerAttachments=[...(record.attachments||[])];
+  if(photos.length)add(article,'▧ Galeria de memórias · '+photos.length+' ›',()=>diaryPhotoViewer(photos,0,writable?async photo=>{
+    const latest=get(id);
+    const kept=readerAttachments.filter(value=>value!==photo);
+    await save({...latest,attachments:kept});
+    readerAttachments=kept;
+    render();
+    diaryReader(id);
+  }:null),'diary-gallery-link');
+  if(!writable){
+    const legacy=document.createElement('p');
+    legacy.className='muted';
+    legacy.textContent='Registro histórico da mesma data.';
+    article.append(legacy);
+  }
+  const records=active('diary').sort(diaryNotesOrder);
+  const index=records.findIndex(r=>r.id===id);
+  const navigation=document.createElement('div');
+  navigation.className='diary-photo-navigation';
+  const older=button('‹ Anterior',()=>diaryReader(records[index+1].id),'diary-text-action');
+  const newer=button('Próximo ›',()=>diaryReader(records[index-1].id),'diary-text-action');
+  older.disabled=!records[index+1];newer.disabled=!records[index-1];
+  navigation.append(older,newer);
+  article.append(navigation);
+  dlg.append(article);
+}
+function diaryEditor(initial){
+  if(locked||!recordVisible({type:'diary'}))return hikkiAlert('Área protegida. Abra o Diário primeiro.');
+  const canonical=initial.date&&diaryEntries(initial.date)[0];
+  if(initial.id&&canonical&&canonical.id!==initial.id)return diaryReader(initial.id);
+  const draft={id:uid(),type:'diary',date:today(),created:Date.now(),body:'',...canonical,...initial};
+  if(!initial.id&&canonical)Object.assign(draft,canonical);
+  draft.moodTags=diaryFeelings(draft);
+  draft.attachments=[...(draft.attachments||[])];
+  let dirty=false,closed=false,expanded=false,timer,queue=Promise.resolve(true),pending=0;
+  const head=diaryFrame(diaryDateLabel(draft.date),()=>leave(),'editor');
+  const state=document.createElement('small');
+  state.setAttribute('role','status');
+  state.textContent=get(draft.id)?'Salvo':'Novo registro';
+  const menu=diaryIconButton('⋯','Opções do registro',recordMenu);
+  head.append(state,menu);
+
+  const wrapper=document.createElement('div');
+  wrapper.className='diary-edit-page';
+  const titleInput=document.createElement('textarea');
+  titleInput.name='title';
+  titleInput.rows=1;
+  titleInput.value=draft.title||'';
+  titleInput.placeholder='Título da memória';
+  titleInput.setAttribute('aria-label','Título do registro');
+  titleInput.oninput=()=>{draft.title=titleInput.value;schedule()};
+  const moodBox=document.createElement('section');
+  moodBox.className='diary-editor-section';
+  moodBox.innerHTML='<h2>Como você se sentiu?</h2>';
+  const moodPicker=document.createElement('div');
+  moodPicker.className='diary-moods';
+  const moodName=document.createElement('small');
+  moodName.className='diary-mood-name';
+  const moodButtons=diaryMoods.map(([name,emoji,color])=>{
+    const b=button(emoji,()=>{
+      draft.mood=draft.mood===name?'':name;
+      drawMood();
+      schedule();
+    });
+    b.title=name;
+    b.setAttribute('aria-label',name);
+    b.style.setProperty('--mood',color);
+    return b;
+  });
+  moodPicker.append(...moodButtons);
+  moodBox.append(moodPicker,moodName);
+
+  const feelings=document.createElement('section');
+  feelings.className='diary-editor-section diary-feelings';
+  const feelingsHeader=document.createElement('div');
+  feelingsHeader.className='diary-section-head';
+  feelingsHeader.innerHTML='<h2>O que sentiu hoje?</h2>';
+  feelingsHeader.append(diaryIconButton('+','Criar novo sentimento',newFeeling));
+  const feelingList=document.createElement('div');
+  feelingList.className='diary-feeling-list';
+  feelingList.id='diary-feeling-options';
+  const expand=diaryIconButton('+','Mostrar todos os sentimentos',()=>{
+    expanded=!expanded;
+    fitFeelings();
+  });
+  expand.setAttribute('aria-controls',feelingList.id);
+  const count=document.createElement('small');
+  feelings.append(feelingsHeader,feelingList,count);
+
+  const text=document.createElement('textarea');
+  text.name='body';
+  text.className='diary-writing';
+  text.value=draft.body||'';
+  text.placeholder='O que você gostaria de guardar de hoje?';
+  text.setAttribute('aria-label','Conteúdo do registro');
+  const undo=[];
+  function resizeText(){
+    if(!text.isConnected)return;
+    text.style.height='auto';
+    text.style.height=Math.max(145,text.scrollHeight+3)+'px';
+  }
+  text.onbeforeinput=()=>undo.push(text.value);
+  text.oninput=()=>{draft.body=text.value;resizeText();schedule()};
+
+  const memories=document.createElement('section');
+  memories.className='diary-editor-section diary-memories';
+  const memoriesHeader=document.createElement('div');
+  memoriesHeader.className='diary-section-head';
+  memoriesHeader.innerHTML='<h2>Memórias do dia</h2>';
+  const picker=document.createElement('input');
+  picker.type='file';picker.accept='image/*';picker.multiple=true;picker.hidden=true;
+  picker.setAttribute('aria-label','Adicionar fotos');
+  memoriesHeader.append(diaryIconButton('+','Anexar fotos',()=>picker.click()));
+  const thumbnails=document.createElement('div');
+  thumbnails.className='diary-photo-grid';
+  memories.append(memoriesHeader,thumbnails,picker);
+  picker.onchange=act(async()=>{
+    const files=[...picker.files];
+    picker.value='';
+    if(!files.length)return;
+    pending++;
+    state.textContent='Carregando fotos…';
+    try{
+      const additions=[];
+      for(const file of files){
+        if(!file.type.startsWith('image/'))throw Error('Selecione apenas imagens.');
+        additions.push(await prepareAttachment(file));
+      }
+      draft.attachments.push(...additions);
+      dirty=true;
+      drawMemories();
+    }finally{
+      pending--;
+      if(dirty)schedule();
+      else state.textContent=get(draft.id)?'Salvo':'Novo registro';
+    }
+  });
+
+  const tools=document.createElement('div');
+  tools.className='diary-toolbar';
+  for(const [symbol,label,run] of [
+    ['B','Negrito',()=>format('**')],['I','Itálico',()=>format('_')],['H','Título de seção',()=>format('## ',true)],
+    ['≡','Lista de texto',()=>format('- ',true)],['↶','Desfazer',()=>{
+      if(!undo.length)return;
+      text.value=draft.body=undo.pop();resizeText();schedule();
+    }],
+    ['▧','Inserir foto',()=>picker.click()]
+  ]){
+    const button=diaryIconButton(symbol,label,run);
+    if(['B','I','H','≡'].includes(symbol))button.onpointerdown=event=>event.preventDefault();
+    tools.append(button);
+  }
+  const confirm=diaryIconButton('✓','Salvar e fechar',()=>leave(true));
+  confirm.classList.add('diary-action');
+  tools.append(confirm);
+  wrapper.append(titleInput,moodBox,feelings,text,memories);
+  dlg.append(wrapper,tools);
+
+  let thumbnailUrls=[];
+  const observer=new ResizeObserver(fitFeelings);
+  observer.observe(feelingList);
+  const onVisibility=()=>{if(document.hidden&&dirty&&!pending)persist()};
+  document.addEventListener('visibilitychange',onVisibility);
+  function onClose(){
+    if(dlg.open&&dlg.contains(wrapper))return;
+    observer.disconnect();
+    thumbnailUrls.forEach(URL.revokeObjectURL);
+    document.removeEventListener('visibilitychange',onVisibility);
+    dlg.removeEventListener('close',onClose);
+    closed=true;
+    clearTimeout(timer);
+  }
+  dlg.addEventListener('close',onClose);
+
+  function schedule(){
+    if(closed)return;
+    dirty=true;
+    state.textContent='Salvando…';
+    clearTimeout(timer);
+    timer=setTimeout(()=>{if(!pending)persist()},350);
+  }
+  function persist(){
+    clearTimeout(timer);
+    if(pending)return Promise.resolve(false);
+    if(!dirty)return queue;
+    // A blank day stays blank until there is something to preserve.
+    if(!get(draft.id)&&!draft.title?.trim()&&!draft.body?.trim()&&!draft.mood&&!draft.moodTags.length&&!draft.attachments.length){
+      dirty=false;
+      state.textContent='Novo registro';
+      return queue;
+    }
+    const snapshot=structuredClone(draft);
+    dirty=false;
+    queue=queue.then(()=>save(snapshot)).then(()=>{
+      if(!dirty&&!closed)state.textContent='Salvo';
+      return true;
+    }).catch(error=>{
+      dirty=true;
+      state.textContent='Falha ao salvar';
+      hikkiAlert(error.message||'Não foi possível salvar o registro.');
+      return false;
+    });
+    return queue;
+  }
+  async function leave(force=false){
+    if(pending){hikkiAlert('Aguarde o processamento das fotos.');return false}
+    if(force&&dirty)state.textContent='Salvando…';
+    if(!await persist())return false;
+    if(draft.date){
+      day=draft.date;
+      month=new Date(day+'T12:00:00');
+    }
+    dlg.close();render();
+    return true;
+  }
+  function format(mark,prefix=false){
+    const start=text.selectionStart,end=text.selectionEnd;
+    undo.push(text.value);
+    if(prefix){
+      const line=text.value.lastIndexOf('\n',Math.max(-1,start-1))+1;
+      text.setRangeText(mark,line,line,'preserve');
+    }else text.setRangeText(mark+text.value.slice(start,end)+mark,start,end,'select');
+    draft.body=text.value;
+    text.focus();resizeText();schedule();
+  }
+  function drawMood(){
+    moodButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(diaryMoods[i][0]===draft.mood)));
+    moodName.textContent=draft.mood||'Humor opcional';
+  }
+  function drawFeelings(){
+    const selection=new Set(draft.moodTags.map(diaryFeelingKey));
+    const names=diaryFeelingNames(draft);
+    feelingList.replaceChildren(...names.map(name=>{
+      const key=diaryFeelingKey(name);
+      const option=diaryFeelingChip(name,button('',()=>{
+        const focus=option.dataset.feeling;
+        draft.moodTags=selection.has(key)?draft.moodTags.filter(value=>diaryFeelingKey(value)!==key):[...draft.moodTags,name];
+        drawFeelings();schedule();
+        [...feelingList.children].find(element=>element.dataset.feeling===focus&&!element.hidden)?.focus();
+      }));
+      option.dataset.feeling=key;
+      option.setAttribute('aria-pressed',String(selection.has(key)));
+      return option;
+    }),expand);
+    count.textContent=selection.size+' '+(selection.size===1?'sentimento selecionado':'sentimentos selecionados');
+    fitFeelings();
+  }
+  function fitFeelings(){
+    const chips=[...feelingList.querySelectorAll('.diary-feeling')];
+    chips.forEach(chip=>chip.hidden=false);
+    expand.hidden=true;
+    expand.textContent=expanded?'−':'+';
+    expand.setAttribute('aria-label',expanded?'Recolher sentimentos':'Mostrar todos os sentimentos');
+    expand.setAttribute('aria-expanded',String(expanded));
+    const width=feelingList.clientWidth;
+    if(!width||!chips.length)return;
+    const gap=parseFloat(getComputedStyle(feelingList).columnGap)||0;
+    const sizes=chips.map(chip=>chip.getBoundingClientRect().width);
+    const fits=(values)=>{
+      let line=1,used=0;
+      for(const size of values){
+        if(used&&used+gap+size>width+.25){line++;used=0}
+        used+=size+(used?gap:0);
+      }
+      return line<=2;
+    };
+    if(expanded){expand.hidden=false;return}
+    if(fits(sizes))return;
+    expand.hidden=false;
+    const reserve=expand.getBoundingClientRect().width;
+    let visible=sizes.length-1;
+    while(visible>0&&!fits([...sizes.slice(0,visible),reserve]))visible--;
+    chips.slice(visible).forEach(chip=>chip.hidden=true);
+  }
+  function newFeeling(){
+    const panel=notesSubdialog('Novo sentimento');
+    panel.classList.add('diary-popover');
+    const input=field('name','Nome do sentimento','');
+    const entry=input.querySelector('input');
+    entry.maxLength=64;
+    const error=document.createElement('small');
+    error.setAttribute('role','status');
+    panel.append(input,error);
+    add(panel,'Criar sentimento',async()=>{
+      const title=entry.value.trim().replace(/\s+/g,' ');
+      const key=diaryFeelingKey(title);
+      if(!key){error.textContent='Informe um nome.';entry.focus();return}
+      if(diaryFeelingNames(draft).some(name=>diaryFeelingKey(name)===key)){
+        error.textContent='Esse sentimento já existe.';entry.focus();return;
+      }
+      await save({id:'diary-feeling:'+encodeURIComponent(key),type:'diaryFeeling',title,created:Date.now()});
+      expanded=true;
+      panel.close();drawFeelings();
+      [...feelingList.children].find(element=>element.dataset.feeling===key)?.focus();
+    },'diary-action');
+    entry.focus();
+  }
+  function drawMemories(){
+    thumbnailUrls.forEach(URL.revokeObjectURL);
+    thumbnailUrls=[];
+    thumbnails.replaceChildren();
+    const photos=diaryPhotos(draft);
+    photos.forEach((attachment,index)=>{
+      const image=document.createElement('img');
+      image.alt='';
+      attachDiaryImage(image,attachment.blob,thumbnailUrls,true);
+      const thumb=button('',()=>diaryPhotoViewer(photos,index,async photo=>{
+        const previous=draft.attachments;
+        draft.attachments=previous.filter(value=>value!==photo);
+        dirty=true;
+        if(!await persist()){
+          draft.attachments=previous;
+          throw Error('A foto foi mantida.');
+        }
+        drawMemories();
+      }),'diary-thumb');
+      thumb.setAttribute('aria-label','Abrir foto '+(index+1)+(index===0?', capa':''));
+      thumb.append(image);
+      if(index===0){
+        const label=document.createElement('small');
+        label.textContent='Capa';
+        thumb.append(label);
+      }
+      thumbnails.append(thumb);
+    });
+    add(thumbnails,'＋ Adicionar',()=>picker.click(),'diary-thumb diary-add-photo');
+  }
+  function recordMenu(){
+    const panel=notesSubdialog('Opções do registro');
+    panel.classList.add('diary-popover');
+    const dateInput=field('date','Data do registro',draft.date,'date');
+    panel.append(dateInput);
+    add(panel,'Alterar data',()=>{
+      const value=dateInput.querySelector('input').value;
+      if(!value)throw Error('Informe uma data.');
+      if(diaryEntries(value).some(item=>item.id!==draft.id))throw Error('Já existe um registro nessa data.');
+      draft.date=value;
+      head.querySelector('h2').textContent=diaryDateLabel(value);
+      panel.close();schedule();
+    });
+    add(panel,'Adicionar lembrete',async()=>{
+      if(!get(draft.id)&&!draft.title?.trim()&&!draft.body?.trim()&&!draft.mood&&!draft.moodTags.length&&!draft.attachments.length){
+        throw Error('Escreva ou adicione uma memória antes de vincular um lembrete.');
+      }
+      if(!await persist())return;
+      panel.close();dlg.close();
+      edit('reminder',{link:draft.id,date:today(),title:title(draft)});
+    });
+    if(get(draft.id))add(panel,'Mover para lixeira',async()=>{
+      if(!await hikkiConfirm('Mover este registro para a lixeira?')||!await persist())return;
+      await save({...get(draft.id),deleted:true});
+      panel.close();dlg.close();render();
+    },'danger');
+  }
+  drawMood();drawFeelings();drawMemories();resizeText();
 }
 async function prepareAttachment(a){const original=a;const bytes=await original.arrayBuffer();if(!bytes.byteLength)throw Error('Arquivo vazio. Selecione outra imagem.');a=new File([bytes],original.name,{type:original.type});if(!localStorage.getItem('compressImages')||!['image/jpeg','image/png','image/webp'].includes(a.type)||a.size<250000)return {name:a.name,blob:new Blob([bytes],{type:a.type})};try{const im=await createImageBitmap(a);const scale=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close();const b=await new Promise(ok=>c.toBlob(ok,'image/webp',.85));if(b&&b.type==='image/webp'&&b.size<a.size)return {name:a.name.replace(/\.[^.]+$/,'')+'.webp',blob:b}}catch(e){console.warn(e)}return {name:a.name,blob:new Blob([bytes],{type:a.type})}}function field(name,label,value='',kind='text',options=[]){const l=document.createElement('label');l.textContent=label;const e=document.createElement(kind==='textarea'?'textarea':kind==='select'?'select':'input');e.name=name;if(kind==='select'){for(const [v,t] of options)e.add(new Option(t,v));}else if(kind!=='textarea')e.type=kind;if(kind==='checkbox'){e.checked=!!value;e.className='check'}else e.value=value??'';l.append(e);return l}const folderColors=['#C6ADFA','#8CB6EE','#91C9AA','#E7B47F','#E49EB8','#B5BAC8'];const folderIcons={folder:'M3 6h7l2 3h9v11H3z',code:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16',book:'M3 4h7l2 2 2-2h7v16h-7l-2 2-2-2H3z',game:'M6.5 7h11a4 4 0 0 1 3.9 3.3l1.1 6a2.7 2.7 0 0 1-4.6 2.4L15 16H9l-2.9 2.7a2.7 2.7 0 0 1-4.6-2.4l1.1-6A4 4 0 0 1 6.5 7zM7.5 10v5M5 12.5h5M16 10.5h.01M19 13.5h.01',music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3h3M20 16a3 3 0 1 1-3-3h3',heart:'M12 21L3 12C-2 4 8 0 12 7c4-7 14-3 9 5z',work:'M3 7h18v14H3zM8 7V3h8v4M3 13h18',idea:'M9 18h6M10 22h4M8 15a7 7 0 1 1 8 0l-1 3H9z',art:'M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h4a4 4 0 0 0 4-4c0-4-5-6-9-6zM7 10h.01M11 7h.01M16 8h.01',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',pin:'M8 3h8l-1 7 4 4v2H5v-2l4-4zM12 16v6'};function folderGlyph(key,color){const path=Object.prototype.hasOwnProperty.call(folderIcons,key)?folderIcons[key]:folderIcons.folder;return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="'+(folderColors.includes(color)?color:'currentColor')+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'}function folderStyle(f,r,reminder=false){const box=document.createElement('div');box.className='folder-style';const preview=document.createElement('div');preview.className='folder-preview';box.append(preview);for(const [key,values,labels] of [['folderColor',folderColors,['Lilás','Azul','Verde','Laranja','Rosa','Cinza']],['folderIcon',reminder?['bell','heart','book','game','pill','calendar','code','wallet','cart','cake','dumbbell','moon','money']:Object.keys(folderIcons).slice(0,9),reminder?['Sino','Coração','Livro','Jogos','Remédio','Calendário','Código','Carteira','Compras','Aniversário','Exercício','Lua','Dinheiro']:['Pasta','Código','Livro','Jogos','Música','Coração','Trabalho','Ideia','Arte']]]){const input=document.createElement('input');input.type='hidden';input.name=key;input.value=values.includes(r[key])?r[key]:values[0];box.append(input);const label=document.createElement('p');label.textContent=key==='folderColor'?'Cor':'Ícone';box.append(label);const group=document.createElement('div');group.className='folder-options';box.append(group);values.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.title=labels[i];b.setAttribute('aria-label',labels[i]);b.dataset.value=v;if(key==='folderColor'){b.className='color-choice';b.style.background=v;b.textContent='✓'}else b.innerHTML=folderGlyph(v);b.onclick=()=>{input.value=v;refresh();input.dispatchEvent(new Event('input',{bubbles:true}))};group.append(b)})}f.append(box);function refresh(){preview.innerHTML=folderGlyph(f.elements.folderIcon.value,f.elements.folderColor.value);const name=document.createElement('strong');name.textContent=f.elements.title.value||(reminder?'Novo lembrete':'Nova pasta');preview.append(name);box.querySelectorAll('.folder-options button').forEach(b=>{const on=b.dataset.value===f.elements.folderColor.value||b.dataset.value===f.elements.folderIcon.value;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on))})}f.elements.title.addEventListener('input',refresh);refresh()}function noteToggles(f){const group=document.createElement('div');group.className='note-toggles';for(const [key,icon,on,off] of [['favorite','star','Favoritada','Favoritar'],['pin','pin','Fixada','Fixar']]){const input=f.elements[key];const label=input.closest('label');if(label)label.hidden=true;else input.hidden=true;const b=document.createElement('button');b.type='button';b.className='editor-icon';function refresh(){b.innerHTML=folderGlyph(icon)+'<span class="tool-caption">'+(input.checked?on:off)+'</span>';b.classList.toggle('selected',input.checked);b.setAttribute('aria-pressed',String(input.checked))}b.onclick=()=>{input.checked=!input.checked;refresh();input.dispatchEvent(new Event('input',{bubbles:true}))};refresh();group.append(b)}f.elements.tasks.closest('label')?.before(group);if(!group.isConnected)f.append(group)}
 Object.assign(folderIcons,{money:'M12 2v20M17 6H9a4 3 0 0 0 0 6h6a4 3 0 0 1 0 6H7',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',pill:'M5 19a5 5 0 0 1 0-7l7-7a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7 0M9 9l6 6',calendar:'M3 5h18v16H3zM7 2v6M17 2v6M3 10h18',wallet:'M3 5h18v15H3zM21 11h-7v5h7',cart:'M2 3h3l3 13h11l3-10H6M9 21h.01M19 21h.01',cake:'M3 12h18v9H3zM12 12V6M12 2v1M3 16h18',dumbbell:'M2 9v6M6 6v12M18 6v12M22 9v6M6 12h12',moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z'});
@@ -1543,7 +2174,7 @@ function newReminder(value){
   dlg.showModal();
 }
 function reminderStyle(f,r){folderStyle(f,r,true);const l=field('favorite','Favoritar',r.favorite,'checkbox');f.append(l);const input=l.querySelector('input');l.hidden=true;const b=button('',()=>{input.checked=!input.checked;refresh();input.dispatchEvent(new Event('input',{bubbles:true}))},'editor-icon');function refresh(){b.innerHTML=folderGlyph('star')+'<span class="tool-caption">'+(input.checked?'Favoritado':'Favoritar')+'</span>';b.classList.toggle('selected',input.checked);b.setAttribute('aria-pressed',String(input.checked))}refresh();f.append(b)}
-function edit(type,initial={}){if(!recordVisible({...initial,type}))return hikkiAlert('Área protegida. Abra a área correspondente primeiro.');if(type==='note')return noteEditor(initial);const r={id:uid(),type,created:Date.now(),body:'',...initial};resetDialog();
+function edit(type,initial={}){if(!recordVisible({...initial,type}))return hikkiAlert('Área protegida. Abra a área correspondente primeiro.');if(type==='note')return noteEditor(initial);if(type==='diary')return initial.id?diaryReader(initial.id):diaryEditor(initial);const r={id:uid(),type,created:Date.now(),body:'',...initial};resetDialog();
 dlg.classList.add('space-editor');
 dlg.dataset.editor=type;
 const editorHead=document.createElement('div');
@@ -1564,19 +2195,7 @@ const f=document.createElement('form');dlg.append(f);const F=(...a)=>f.append(fi
   F('defaultNoteKind','Tipo sugerido',r.defaultNoteKind||'','select',[['','Nenhuma sugestão'],...Object.entries(noteKinds)]);
   const descendants=new Set(active('folder').filter(entry=>noteFolderTrail(entry).some(parent=>parent.id===r.id)).map(entry=>entry.id));
   F('parent','Pasta superior',r.parent||'','select',[['','Sem pasta'],...active('folder').filter(entry=>!descendants.has(entry.id)&&entry.id!==r.id).map(entry=>[entry.id,title(entry)])]);
-}if(type==='folder'||type==='subject')folderStyle(f,r);if(!['folder','subject','unit'].includes(type))F('body',type==='flash'?'Resposta':'Conteúdo',r.body,'textarea');if(['diary','topic'].includes(type)){const area=f.elements.body,bar=document.createElement('div');bar.className='row format';area.parentElement.before(bar);for(const [label,mark] of [['Negrito','**'],['Itálico','_']])add(bar,label,()=>{const a=area.selectionStart,b=area.selectionEnd;area.setRangeText(mark+area.value.slice(a,b)+mark,a,b,'select');area.focus();schedule()});const preview=document.createElement('div');preview.className='card';preview.hidden=true;area.parentElement.after(preview);add(bar,'Prévia',()=>{preview.hidden=!preview.hidden;preview.innerHTML=formatted(area.value)});area.addEventListener('input',()=>{if(!preview.hidden)preview.innerHTML=formatted(area.value)})}if(['note','reminder','subject'].includes(type))F('category','Categoria',r.category);if(type==='diary'){
-  F('date','Data',r.date||today(),'date');
-  f.elements.date.required=true;
-  const labels=['Ótimo','Bem','Neutro','Triste','Difícil','Saudade','Carinho','Gratidão','Cansaço','Esperança','Tranquilidade','Alegria','Ansiedade',...(r.moodTags||[]).filter(tag=>!['Ótimo','Bem','Neutro','Triste','Difícil','Saudade','Carinho','Gratidão','Cansaço','Esperança','Tranquilidade','Alegria','Ansiedade'].includes(tag))];
-  const tags=document.createElement('fieldset');
-  tags.className='diary-tags';
-  tags.innerHTML='<legend>Sentimentos adicionais</legend>';
-  for(const label of labels){
-    const option=field('diaryMoodTag',label,(r.moodTags||[]).includes(label),'checkbox');
-    option.querySelector('input').value=label;
-    tags.append(option);
-  }
-  f.append(tags);F('customMood','Novo sentimento',r.customMood);F('mood','Humor',r.mood||'','select',[['','Não informado'],['Ótimo','Ótimo'],['Bem','Bem'],['Neutro','Neutro'],['Triste','Triste'],['Difícil','Difícil']])}if(type==='reminder'&&get(r.link)?.type==='note'&&recordVisible(get(r.link))){
+}if(type==='folder'||type==='subject')folderStyle(f,r);if(!['folder','subject','unit'].includes(type))F('body',type==='flash'?'Resposta':'Conteúdo',r.body,'textarea');if(type==='topic'){const area=f.elements.body,bar=document.createElement('div');bar.className='row format';area.parentElement.before(bar);for(const [label,mark] of [['Negrito','**'],['Itálico','_']])add(bar,label,()=>{const a=area.selectionStart,b=area.selectionEnd;area.setRangeText(mark+area.value.slice(a,b)+mark,a,b,'select');area.focus();schedule()});const preview=document.createElement('div');preview.className='card';preview.hidden=true;area.parentElement.after(preview);add(bar,'Prévia',()=>{preview.hidden=!preview.hidden;preview.innerHTML=formatted(area.value)});area.addEventListener('input',()=>{if(!preview.hidden)preview.innerHTML=formatted(area.value)})}if(['note','reminder','subject'].includes(type))F('category','Categoria',r.category);if(type==='reminder'&&get(r.link)?.type==='note'&&recordVisible(get(r.link))){
   dlg.classList.add('notes-reminder-editor');
   const linked=tile(f,'<small>Anotação vinculada</small><strong>'+esc(title(get(r.link)))+'</strong>','notes-linked-preview');
   linked.setAttribute('aria-label','Anotação vinculada');
@@ -1647,26 +2266,13 @@ if(dlg.classList.contains('notes-reminder-editor')){
 }if(type==='session'){
   F('subjectId','Matéria',r.subjectId||subject,'select',[['','Sem matéria'],...active('subject').map(record=>[record.id,title(record)])]);
   F('sessionKind','Tipo de estudo',r.sessionKind||'','select',[['','Não informado'],['reading','Leitura'],['class','Aula'],['practice','Prática'],['review','Revisão']]);
-  F('minutes','Minutos',r.minutes||0,'number');f.elements.minutes.min=0;F('date','Data',r.date||today(),'date');}let attachments=[...(r.attachments||[])];if(['diary','topic'].includes(type)){const list=document.createElement('div');
+  F('minutes','Minutos',r.minutes||0,'number');f.elements.minutes.min=0;F('date','Data',r.date||today(),'date');}let attachments=[...(r.attachments||[])];if(type==='topic'){const list=document.createElement('div');
 list.className='editor-attachments';
 f.append(list);const draw=()=>{clearDialogUrls();list.dataset.layout=f.elements.attachmentView?.value||'grid';list.replaceChildren();attachments.forEach((a,i)=>{const c=document.createElement('div');c.className='card';const url=URL.createObjectURL(a.blob);dialogUrls.push(url);if(a.blob.type.startsWith('image/')){const im=document.createElement('img');im.loading='lazy';im.src=url;im.alt=a.name;c.append(im);
 if(type==='diary'&&i===0){const cover=document.createElement('small');cover.className='cover-label';cover.textContent='Capa';c.append(cover)}}else{const l=document.createElement('a');l.href=url;l.download=a.name;l.textContent=a.name;c.append(l)}add(c,'Remover',()=>{attachments.splice(i,1);draw();schedule()});list.append(c)})};draw();const inp=document.createElement('input');inp.type='file';inp.multiple=true;if(type!=='topic')inp.accept='image/*';inp.onchange=act(async()=>{const files=Array.from(inp.files);inp.value='';pendingAttachments++;try{attachments.push(...await Promise.all(files.map(prepareAttachment)));draw();schedule()}finally{pendingAttachments--}});const pick=document.createElement('button');pick.type='button';pick.textContent=type==='topic'?'Anexos':'Adicionar imagem';if(type==='topic')pick.className='study-attachment';pick.onclick=()=>inp.click();inp.hidden=true;f.append(inp,pick)}let timer,chain=Promise.resolve(),dirty=false,pendingAttachments=0;function snapshot(){const o={...r,...get(r.id),attachments:[...attachments]};for(const e of f.elements)if(e.name&&e.name!=='diaryMoodTag')o[e.name]=e.type==='checkbox'?e.checked:e.value;
-if(type==='diary'){
-  const previous=get(r.id)||r;
-  o.moodTags=[...new Set([
-    ...(o.customMood?.trim()?[o.customMood.trim()]:[]),
-    ...Array.from(f.querySelectorAll('input[name=diaryMoodTag]:checked'),tag=>tag.value),
-    ...(previous.mood&&previous.mood!==o.mood?[previous.mood]:[])
-  ])].filter(tag=>tag!==o.mood);
-}if(type==='topic')o.done=o.studyStatus==='learned';
+if(type==='topic')o.done=o.studyStatus==='learned';
 if(type==='reminder'&&r.link&&!o.link&&!Array.from(f.elements.link.options).some(option=>option.value===r.link))o.link=r.link;
-if(type==='reminder'&&o.privateReminder)o.notificationPrivacy='private';if(type==='reminder'&&o.date!== (get(r.id)||r).date)o.monthlyDay=null;return o}function flush(){if(pendingAttachments)return Promise.reject(Error('Aguarde o processamento dos anexos.'));clearTimeout(timer);if(!dirty)return chain;dirty=false;const o=snapshot();if(!f.checkValidity()){dirty=true;return Promise.reject(Error('Confira os campos do formulário.'))}chain=chain.catch(()=>{}).then(()=>save(o)).then(()=>{editorStatus.textContent='Salvo'}).catch(e=>{dirty=true;editorStatus.textContent='Falha ao salvar';throw e});return chain}function schedule(){dirty=true;editorStatus.textContent='Salvando…';clearTimeout(timer);timer=setTimeout(()=>{if(!pendingAttachments&&f.checkValidity())flush().catch(e=>hikkiAlert(e.message))},500)}f.oninput=schedule;f.onsubmit=e=>e.preventDefault();const controls=document.createElement('div');controls.className='row';dlg.append(controls);add(controls,'Salvar e fechar',async()=>{dirty=true;await flush();dlg.close();render()},'primary');add(controls,'Fechar',async()=>{await flush();dlg.close();render()});if(true){if(type!=='topic')add(controls,'Excluir',async()=>{if(!get(r.id)&&!dirty){dlg.close();render();return}if(!await hikkiConfirm('Mover para a lixeira?'))return;await flush();await save({...r,...get(r.id),deleted:true});dlg.close();render()},'danger');if(['diary','subject'].includes(type))add(controls,'+ Lembrete vinculado',async()=>{dirty=true;await flush();dlg.close();edit('reminder',{link:r.id,date:today(),title:title(get(r.id)||r)})});if(type==='reminder'&&get(r.link)&&recordVisible(get(r.link))&&!get(r.link).deleted&&!hiddenByParent(get(r.link)))add(controls,'Abrir vínculo',async()=>{await flush();dlg.close();const x=get(r.link);edit(x.type,x)})}dlg.oncancel=e=>{e.preventDefault();flush().then(()=>{dlg.close();render()}).catch(e=>hikkiAlert(e.message))};const symbols={'Salvar e fechar':'✓','Fechar':'×','Excluir':'trash','+ Lembrete vinculado':'bell','+ Flashcard':'cards','Abrir vínculo':'link','Negrito':'B','Itálico':'I','Prévia':'eye','Adicionar imagem':'image','Anexar arquivo':'clip','Remover':'×'};const paths={trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',cards:'M5 4h14v16H5zM8 8h8M8 12h8',link:'M10 13l4-4M8 16l-2 2a4 4 0 0 1-5-5l5-5a4 4 0 0 1 5 0M13 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-5 0',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',image:'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M15 7h.01',clip:'M8 13l7-7a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L13 2'};for(const b of dlg.querySelectorAll('button')){const label=b.textContent.trim(),sym=symbols[label];if(!sym)continue;b.title=label;b.setAttribute('aria-label',label);b.classList.add('editor-icon');if(paths[sym])b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[sym]+'"/></svg>';else b.textContent=sym;const caption=document.createElement('span');caption.className='tool-caption';caption.textContent=({'Salvar e fechar':'Salvar','+ Lembrete vinculado':'Lembrete','+ Flashcard':'Flashcard','Adicionar imagem':'Imagem','Anexar arquivo':'Arquivo'})[label]||label;b.append(caption)}controls.classList.add('editor-actions');if(type==='diary'){const m=f.elements.mood;const group=document.createElement('div');group.className='mood-picker';for(const [v,emoji] of [['','–'],['Ótimo','😄'],['Bem','😊'],['Neutro','😐'],['Triste','😢'],['Difícil','😞']]){const b=document.createElement('button');b.type='button';b.textContent=emoji;b.title=v||'Não informado';b.setAttribute('aria-label',b.title);b.onclick=()=>{
-  const previous=Array.from(f.querySelectorAll('input[name=diaryMoodTag]')).find(input=>input.value===m.value);
-  if(previous&&m.value!==v)previous.checked=true;
-  m.value=v;m.dispatchEvent(new Event('input',{bubbles:true}));sync()};group.append(b)}function sync(){Array.from(group.children).forEach((b,i)=>{const on=m.selectedIndex===i;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on))})}m.hidden=true;
-m.after(group);
-sync();
-}dlg.showModal()}
+if(type==='reminder'&&o.privateReminder)o.notificationPrivacy='private';if(type==='reminder'&&o.date!== (get(r.id)||r).date)o.monthlyDay=null;return o}function flush(){if(pendingAttachments)return Promise.reject(Error('Aguarde o processamento dos anexos.'));clearTimeout(timer);if(!dirty)return chain;dirty=false;const o=snapshot();if(!f.checkValidity()){dirty=true;return Promise.reject(Error('Confira os campos do formulário.'))}chain=chain.catch(()=>{}).then(()=>save(o)).then(()=>{editorStatus.textContent='Salvo'}).catch(e=>{dirty=true;editorStatus.textContent='Falha ao salvar';throw e});return chain}function schedule(){dirty=true;editorStatus.textContent='Salvando…';clearTimeout(timer);timer=setTimeout(()=>{if(!pendingAttachments&&f.checkValidity())flush().catch(e=>hikkiAlert(e.message))},500)}f.oninput=schedule;f.onsubmit=e=>e.preventDefault();const controls=document.createElement('div');controls.className='row';dlg.append(controls);add(controls,'Salvar e fechar',async()=>{dirty=true;await flush();dlg.close();render()},'primary');add(controls,'Fechar',async()=>{await flush();dlg.close();render()});if(true){if(type!=='topic')add(controls,'Excluir',async()=>{if(!get(r.id)&&!dirty){dlg.close();render();return}if(!await hikkiConfirm('Mover para a lixeira?'))return;await flush();await save({...r,...get(r.id),deleted:true});dlg.close();render()},'danger');if(type==='subject')add(controls,'+ Lembrete vinculado',async()=>{dirty=true;await flush();dlg.close();edit('reminder',{link:r.id,date:today(),title:title(get(r.id)||r)})});if(type==='reminder'&&get(r.link)&&recordVisible(get(r.link))&&!get(r.link).deleted&&!hiddenByParent(get(r.link)))add(controls,'Abrir vínculo',async()=>{await flush();dlg.close();const x=get(r.link);edit(x.type,x)})}dlg.oncancel=e=>{e.preventDefault();flush().then(()=>{dlg.close();render()}).catch(e=>hikkiAlert(e.message))};const symbols={'Salvar e fechar':'✓','Fechar':'×','Excluir':'trash','+ Lembrete vinculado':'bell','+ Flashcard':'cards','Abrir vínculo':'link','Negrito':'B','Itálico':'I','Prévia':'eye','Adicionar imagem':'image','Anexar arquivo':'clip','Remover':'×'};const paths={trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',cards:'M5 4h14v16H5zM8 8h8M8 12h8',link:'M10 13l4-4M8 16l-2 2a4 4 0 0 1-5-5l5-5a4 4 0 0 1 5 0M13 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-5 0',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',image:'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M15 7h.01',clip:'M8 13l7-7a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L13 2'};for(const b of dlg.querySelectorAll('button')){const label=b.textContent.trim(),sym=symbols[label];if(!sym)continue;b.title=label;b.setAttribute('aria-label',label);b.classList.add('editor-icon');if(paths[sym])b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[sym]+'"/></svg>';else b.textContent=sym;const caption=document.createElement('span');caption.className='tool-caption';caption.textContent=({'Salvar e fechar':'Salvar','+ Lembrete vinculado':'Lembrete','+ Flashcard':'Flashcard','Adicionar imagem':'Imagem','Anexar arquivo':'Arquivo'})[label]||label;b.append(caption)}controls.classList.add('editor-actions');dlg.showModal()}
 
 const avaKey='hikkiAvaUrl';let avaBusy=false,avaStatus='';
 function parseAva(raw){if(!raw.includes('BEGIN:VCALENDAR')||!raw.includes('END:VCALENDAR'))throw Error('Arquivo não é um calendário válido');const out=[];let e=null;const un=v=>v.replace(/\\[nN]/g,'\n').replace(/\\([,;\\])/g,'$1');for(const line of raw.replace(/\r?\n[ \t]/g,'').split(/\r?\n/)){if(line==='BEGIN:VEVENT'){e={};continue}if(line==='END:VEVENT'){if(e?.UID&&(e.STATUS==='CANCELLED'||e.SUMMARY&&e.DTSTART))out.push(e);e=null;continue}if(!e)continue;const i=line.indexOf(':');if(i<0)continue;const [k,...params]=line.slice(0,i).split(';');
@@ -1948,12 +2554,13 @@ function globalSearch(){
   add(dlg,'Fechar',()=>dlg.close());
   input.focus();
 }
-let backupBusy=false;async function backup(verified=false){if(localStorage.getItem('pin')&&verified!==true){askAreaPin(()=>backup(true));return}if(backupBusy)return hikkiAlert('Já existe um backup em andamento.');backupBusy=true;try{const data=[],noteLabels=[];for(const r of rows){
+let backupBusy=false;async function backup(verified=false){if(localStorage.getItem('pin')&&verified!==true){askAreaPin(()=>backup(true));return}if(backupBusy)return hikkiAlert('Já existe um backup em andamento.');backupBusy=true;try{const data=[],noteLabels=[],diaryFeelings=[];for(const r of rows){
+if(r.type==='diaryFeeling'){if(!r.deleted)diaryFeelings.push(r.title);continue}
 if(r.type==='noteLabel'){
   if(!r.deleted)noteLabels.push({title:r.title,color:safeColor(r.color)});
   continue;
 }
-const attachments=[];for(const a of r.attachments||[]){const b=new Uint8Array(await a.blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));attachments.push({name:a.name,type:a.blob.type,data:btoa(s),caption:a.caption,paragraph:a.paragraph})}data.push({...r,attachments});await new Promise(resolve=>setTimeout(resolve,0))}const blob=new Blob([packBackup(JSON.stringify({format:'hikki-notes',version:1,items:data,...(noteLabels.length?{noteLabels}: {})}))],{type:'application/zip'});const name='hikki-backup-'+today()+'-'+Date.now()+'.zip';if(window.Capacitor?.isNativePlatform?.()){const plugin=window.Capacitor.Plugins.HikkiBackup;if(!plugin)throw Error('Seletor nativo indisponível (R45)');await plugin.begin();for(let offset=0;offset<blob.size;offset+=196608){const bytes=new Uint8Array(await blob.slice(offset,offset+196608).arrayBuffer());let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));await plugin.append({data:btoa(raw)});await new Promise(resolve=>setTimeout(resolve,0))}const result=await plugin.save({name});if(result?.bytes!==blob.size||blob.size<22)throw Error('Gravação não confirmada');localStorage.setItem('lastBackup',today());hikkiAlert('Backup salvo e verificado: '+name+' ('+result.bytes+' bytes)')}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);hikkiAlert('Download solicitado. Confira o arquivo na pasta de downloads.')}}catch(e){hikkiAlert('Não foi possível exportar o backup: '+(e.message||e))}finally{backupBusy=false}}async function restore(file,verified=false){if(!file||file.size===0)throw Error('Arquivo vazio (0 bytes). Gere um novo backup.');if(localStorage.getItem('pin')&&!verified){askAreaPin(()=>restore(file,true));return}const b=JSON.parse(await unpackBackup(file));if(b.format!=='hikki-notes'||b.version!==1||!Array.isArray(b.items))throw Error('Backup incompatível');const ids=new Set();const items=b.items.map(r=>{if(!r||typeof r.id!=='string'||!r.id||ids.has(r.id)||!Object.hasOwn(types,r.type)|| (r.attachments!=null&&!Array.isArray(r.attachments)))throw Error('Registro inválido');ids.add(r.id);if(r.tags!=null&&(!Array.isArray(r.tags)||r.tags.some(tag=>typeof tag!=='string')))throw Error('Etiquetas inválidas');if(r.moodTags!=null&&(!Array.isArray(r.moodTags)||r.moodTags.some(tag=>typeof tag!=='string')))throw Error('Sentimentos inválidos');for(const k of ['title','body','category','date','time','tasks','parent','link','mood'])if(r[k]!=null&&typeof r[k]!=='string')throw Error('Campo inválido: '+k);return {...r,attachments:(r.attachments||[]).map(a=>{if(!a||typeof a.name!=='string'||typeof a.data!=='string'||typeof a.type!=='string')throw Error('Anexo inválido');return {name:a.name,blob:new Blob([Uint8Array.from(atob(a.data),c=>c.charCodeAt(0))],{type:a.type}),...(typeof a.caption==='string'?{caption:a.caption}:{}),...(Number.isInteger(a.paragraph)?{paragraph:a.paragraph}:{})}})}});if(!await hikkiConfirm('Mesclar backup com os dados atuais? Registros com o mesmo ID serão substituídos.'))return;if(items.some(r=>r.privateReminder)&&!localStorage.getItem('pin'))return hikkiAlert('Configure um PIN antes de restaurar este backup com lembretes privados.');const labels=[];
+const attachments=[];for(const a of r.attachments||[]){const b=new Uint8Array(await a.blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));attachments.push({name:a.name,type:a.blob.type,data:btoa(s),caption:a.caption,paragraph:a.paragraph})}data.push({...r,attachments});await new Promise(resolve=>setTimeout(resolve,0))}const blob=new Blob([packBackup(JSON.stringify({format:'hikki-notes',version:1,items:data,...(noteLabels.length?{noteLabels}: {}),...(diaryFeelings.length?{diaryFeelings}: {})}))],{type:'application/zip'});const name='hikki-backup-'+today()+'-'+Date.now()+'.zip';if(window.Capacitor?.isNativePlatform?.()){const plugin=window.Capacitor.Plugins.HikkiBackup;if(!plugin)throw Error('Seletor nativo indisponível (R45)');await plugin.begin();for(let offset=0;offset<blob.size;offset+=196608){const bytes=new Uint8Array(await blob.slice(offset,offset+196608).arrayBuffer());let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));await plugin.append({data:btoa(raw)});await new Promise(resolve=>setTimeout(resolve,0))}const result=await plugin.save({name});if(result?.bytes!==blob.size||blob.size<22)throw Error('Gravação não confirmada');localStorage.setItem('lastBackup',today());hikkiAlert('Backup salvo e verificado: '+name+' ('+result.bytes+' bytes)')}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);hikkiAlert('Download solicitado. Confira o arquivo na pasta de downloads.')}}catch(e){hikkiAlert('Não foi possível exportar o backup: '+(e.message||e))}finally{backupBusy=false}}async function restore(file,verified=false){if(!file||file.size===0)throw Error('Arquivo vazio (0 bytes). Gere um novo backup.');if(localStorage.getItem('pin')&&!verified){askAreaPin(()=>restore(file,true));return}const b=JSON.parse(await unpackBackup(file));if(b.format!=='hikki-notes'||b.version!==1||!Array.isArray(b.items))throw Error('Backup incompatível');const ids=new Set();const items=b.items.map(r=>{if(!r||typeof r.id!=='string'||!r.id||ids.has(r.id)||!Object.hasOwn(types,r.type)|| (r.attachments!=null&&!Array.isArray(r.attachments)))throw Error('Registro inválido');ids.add(r.id);if(r.tags!=null&&(!Array.isArray(r.tags)||r.tags.some(tag=>typeof tag!=='string')))throw Error('Etiquetas inválidas');if(r.moodTags!=null&&(!Array.isArray(r.moodTags)||r.moodTags.some(tag=>typeof tag!=='string')))throw Error('Sentimentos inválidos');for(const k of ['title','body','category','date','time','tasks','parent','link','mood'])if(r[k]!=null&&typeof r[k]!=='string')throw Error('Campo inválido: '+k);return {...r,attachments:(r.attachments||[]).map(a=>{if(!a||typeof a.name!=='string'||typeof a.data!=='string'||typeof a.type!=='string')throw Error('Anexo inválido');return {name:a.name,blob:new Blob([Uint8Array.from(atob(a.data),c=>c.charCodeAt(0))],{type:a.type}),...(typeof a.caption==='string'?{caption:a.caption}:{}),...(Number.isInteger(a.paragraph)?{paragraph:a.paragraph}:{})}})}});if(!await hikkiConfirm('Mesclar backup com os dados atuais? Registros com o mesmo ID serão substituídos.'))return;if(items.some(r=>r.privateReminder)&&!localStorage.getItem('pin'))return hikkiAlert('Configure um PIN antes de restaurar este backup com lembretes privados.');const labels=[];
 if(b.noteLabels!==undefined){
   if(!Array.isArray(b.noteLabels))throw Error('Cores de etiqueta inválidas');
   const colors=new Map();
@@ -1963,8 +2570,15 @@ if(b.noteLabels!==undefined){
   }
   for(const [title,color] of colors)labels.push({id:labelRecord(title)?.id||uid(),type:'noteLabel',title,color});
 }
-await write([...items,...labels]);dlg.close();render();hikkiAlert('Backup restaurado com sucesso: '+items.length+' registro(s).')}
-async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')}function lock(){main.classList.remove('notes-space');clearCalendarUrls();privateView=false;areaGranted=false;locked=true;main.dataset.tab='0';dlg.close();$('#nav').replaceChildren();main.innerHTML='<h1>Hikki Notes</h1><p>Digite seu PIN</p>';const i=document.createElement('input');i.type='password';main.append(i);add(main,'Desbloquear',async()=>{if(await hash(i.value)===localStorage.getItem('pin')){grantPinSession();locked=false;render();openNotificationMatch();openLinkedNote()}else hikkiAlert('PIN incorreto')},'primary')}
+const feelings=[];
+if(b.diaryFeelings!==undefined){
+  if(!Array.isArray(b.diaryFeelings)||b.diaryFeelings.some(name=>typeof name!=='string'||!name.trim()||name.length>64))throw Error('Sentimentos inválidos');
+  for(const [key,title] of new Map(b.diaryFeelings.map(name=>[diaryFeelingKey(name),name.trim()])))feelings.push({
+    id:'diary-feeling:'+encodeURIComponent(key),type:'diaryFeeling',title
+  });
+}
+await write([...items,...labels,...feelings]);dlg.close();render();hikkiAlert('Backup restaurado com sucesso: '+items.length+' registro(s).')}
+async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')}function lock(){main.classList.remove('notes-space','diary-space');clearCalendarUrls();privateView=false;areaGranted=false;locked=true;main.dataset.tab='0';dlg.close();$('#nav').replaceChildren();main.innerHTML='<h1>Hikki Notes</h1><p>Digite seu PIN</p>';const i=document.createElement('input');i.type='password';main.append(i);add(main,'Desbloquear',async()=>{if(await hash(i.value)===localStorage.getItem('pin')){grantPinSession();locked=false;render();openNotificationMatch();openLinkedNote()}else hikkiAlert('PIN incorreto')},'primary')}
 function updateClock(){const e=$('#studyElapsed'),start=Number(localStorage.getItem('studyStart'));if(e&&start){const n=Math.max(0,Math.floor(((Number(localStorage.getItem('studyPaused'))||Date.now())-start)/1000));e.textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':')}}setInterval(updateClock,1000);function notificationPayload(r){const linked=get(r.link);
 const linkedArea=({note:1,diary:2,subject:4,unit:4,topic:4,flash:4})[linked?.type];
 const visible=r.notificationPrivacy==='public'&&!r.privateReminder&&!areaNeedsPin(3)&&!areaNeedsPin(linkedArea)&&!pinAreas().includes('all');return [visible?(r.title||'Lembrete'):'Hikki Notes',{body:visible?(r.body||'Você tem um lembrete pendente.'):'Você tem um lembrete pendente. Abra o aplicativo para visualizar.',tag:r.id,icon:'./icon-192.png',timestamp:Date.now(),...(linked?.type==='note'&&!r.privateReminder?{data:{noteReminder:r.id}}:{})}]}let checkingAlerts=false;async function checkAlerts(){if(nativeAlerts())return;if(!db||checkingAlerts||!localStorage.getItem('reminderAlerts')||!('Notification'in window)||Notification.permission!=='granted')return;checkingAlerts=true;try{const now=new Date();for(const r of rows.filter(r=>r.type==='reminder'&&!r.deleted&&(!r.id.startsWith('football-')||localStorage.getItem('hikkiTeamAuto')==='1'))){if(r.done||!r.date||!r.time)continue;const due=new Date(r.date+'T'+r.time);const key=r.date+'T'+r.time;if(!Number.isFinite(+due)||due>now||r.alerted===key)continue;const reg=await navigator.serviceWorker?.getRegistration();if(!reg)continue;const latest=get(r.id);if(!latest||latest.deleted||latest.done||latest.date+'T'+latest.time!==key)continue;await reg.showNotification(...notificationPayload(latest));const current=get(r.id);if(current&&!current.deleted&&current.date+'T'+current.time===key)await save({...current,alerted:key})}}catch(e){console.warn(e)}finally{checkingAlerts=false}}setInterval(checkAlerts,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAlerts()});
@@ -2100,7 +2714,7 @@ function trashPage(area=0){
     [],['note','folder'],['diary'],['reminder'],['subject','unit','topic','flash','session']
   ];
   segmented(dlg,[[0,'Todos'],...tabs.slice(1).map((label,i)=>[i+1,label])],area,trashPage);
-  const deleted=rows.filter(r=>r.deleted&&r.type!=='noteLabel'&&recordVisible(r)&&(!area||typeByArea[area].includes(r.type)));
+  const deleted=rows.filter(r=>r.deleted&&r.type!=='noteLabel'&&r.type!=='diaryFeeling'&&recordVisible(r)&&(!area||typeByArea[area].includes(r.type)));
   const count=document.createElement('p');
   count.className='muted';
   count.textContent=deleted.length+' registro(s) nesta visualização';
@@ -2203,7 +2817,7 @@ function removePin(){askAreaPin(async()=>{if(!await hikkiConfirm('Remover a prot
 var privateView=false,areaGranted=false;
 function pinAreas(){if(!localStorage.getItem('pin'))return [];try{return JSON.parse(localStorage.getItem('pinAreas')||'["all"]')}catch{return ['all']}}
 function areaNeedsPin(i){return pinAreas().includes(String(i))}
-function recordVisible(r){if(r.privateReminder)return !locked&&tab===3&&privateView&&(!areaNeedsPin(3)||areaGranted);const i=({note:1,noteLabel:1,folder:1,diary:2,reminder:3,subject:4,unit:4,topic:4,flash:4,session:4})[r.type];return !areaNeedsPin(i)||(tab===i&&(areaGranted||pinSession()))}
+function recordVisible(r){if(r.privateReminder)return !locked&&tab===3&&privateView&&(!areaNeedsPin(3)||areaGranted);const i=({note:1,noteLabel:1,folder:1,diary:2,diaryFeeling:2,reminder:3,subject:4,unit:4,topic:4,flash:4,session:4})[r.type];return !areaNeedsPin(i)||(tab===i&&(areaGranted||pinSession()))}
 function askAreaPin(done,required=false){const d=document.createElement('dialog');d.className='hikki-message';const h=document.createElement('h2');h.textContent='Área protegida';const i=document.createElement('input');i.type='password';i.placeholder='Digite seu PIN';d.append(h,i);add(d,'Desbloquear',async()=>{if(await hash(i.value)!==localStorage.getItem('pin'))return hikkiAlert('PIN incorreto');grantPinSession();d.close();await done()},'primary');if(!required)add(d,'Cancelar',()=>d.close());else d.addEventListener('cancel',e=>e.preventDefault());document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal()}
 function areaGate(){clearCalendarUrls();main.replaceChildren();heading('Área protegida','Informe seu PIN para continuar.');add(main,'Desbloquear',()=>askAreaPin(()=>{areaGranted=true;render();openNotificationMatch();openLinkedNote()}),'primary');add(main,'Voltar ao início',()=>go(0))}
 function showPinAreas(){resetDialog();const h=document.createElement('h2');h.textContent='Áreas protegidas';dlg.append(h);const fields=[];for(const [v,t] of [['all','Aplicativo inteiro'],['1','Notas'],['2','Diário'],['3','Lembretes'],['4','Estudos'],['private','Lembretes privados']]){const l=field(v,t,pinAreas().includes(v),'checkbox');l.className='pin-area-row';const input=l.querySelector('input');fields.push(input);input.onchange=()=>{if(input.checked){if(v==='all')fields.forEach(x=>{if(x!==input)x.checked=false});else fields[0].checked=false}};dlg.append(l)}add(dlg,'Salvar preferências',()=>{const values=fields.filter(i=>i.checked).map(i=>i.name);localStorage.setItem('pinAreas',JSON.stringify(values.includes('all')?['all']:values));syncNativeAlerts().catch(console.warn);areaGranted=false;privateView=false;dlg.close();go(0);if(values.includes('all')&&!pinSession())lock()},'primary');add(dlg,'Cancelar',()=>{dlg.close();settings()})}
