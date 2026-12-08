@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='2.0.0-rc.2';
+const APP_VERSION='2.0.0-rc.3';
 const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const date=d=>{d=new Date(d??Date.now());return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};const today=()=>date();const uid=()=>crypto.randomUUID();let db,rows=[],tab=0,day=today(),month=new Date(),query='',folder='',subject='',unit='',review=0,locked=false,favoritesOnly=false;const tabs=['Início','Notas','Diário','Lembretes','Estudos'],icons=['<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>','<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M12 8h5m-5 4h5"/>','<path d="M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-2-1-6-2-10 1z"/>','<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4"/>','<path d="m2 9 10-5 10 5-10 5zM6 11v6c4 3 8 3 12 0v-6M22 9v7"/>'];const types={note:'Anotação',diary:'Registro',reminder:'Lembrete',college:'Faculdade',material:'Material',assessment:'Avaliação',subject:'Matéria',unit:'Unidade',topic:'Conteúdo',flash:'Flashcard',folder:'Pasta',session:'Sessão',noteLabel:'Etiqueta',diaryFeeling:'Sentimento'};const active=t=>rows.filter(r=>r.type===t&&!r.deleted&&!hiddenByParent(r)&&recordVisible(r));function hiddenByParent(r){const seen=new Set([r.id]);while(r.parent){if(seen.has(r.parent))return true;seen.add(r.parent);r=get(r.parent);if(!r||r.deleted)return true}return false};const get=id=>rows.find(r=>r.id===id);const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});async function load(){rows=await req(db.transaction('items').objectStore('items').getAll())}async function write(items){await new Promise((ok,no)=>{const tx=db.transaction('items','readwrite');items.forEach(r=>tx.objectStore('items').put(r));tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)});await load();syncNativeAlerts().catch(console.warn)}async function save(r){
   const record={...r,updated:Date.now()};
   if(record.type!=='diary'||record.deleted){await write([record]);return}
@@ -2289,7 +2289,7 @@ function teamSettings(){
   const automatic=field('sportAutoSync','Sincronização automática',localStorage.getItem('hikkiTeamAutoSync')!=='0','checkbox');
   sync.append(automatic);
   add(sync,'Diagnóstico esportivo',teamDiagnostic);
-  add(sync,'Prévia das notificações',teamNotificationPreview);
+  if(localStorage.getItem('hikkiDev')==='1')add(sync,'Prévia das notificações',teamNotificationPreview);
   const saveButton=button('Salvar preferências',async()=>{
     localStorage.setItem('hikkiTeamAuto',auto.querySelector('input').checked?'1':'0');
     localStorage.setItem('hikkiTeamLead',lead.querySelector('select').value);
@@ -2364,7 +2364,7 @@ function teamDiagnostic(){
     }finally{diagnose.disabled=false}
   },'primary');
   root.append(diagnose);
-  add(root,'Preparar teste via Firebase',async()=>{
+  if(localStorage.getItem('hikkiDev')==='1')add(root,'Preparar teste via Firebase',async()=>{
     if(!sports?.setRemoteTest)return hikkiAlert('Teste remoto exige Android e envio autenticado no Firebase.');
     if(!await hikkiConfirm('Preparar um tópico temporário para o teste? Nenhuma mensagem será enviada pelo aplicativo.'))return;
     const session=await sports.setRemoteTest({enabled:true});
@@ -2376,7 +2376,7 @@ function teamDiagnostic(){
     panel.append(info);
     add(panel,'Encerrar inscrição de teste',async()=>{await sports.setRemoteTest({enabled:false});panel.close()});
   });
-  add(root,'Simular partida completa',()=>sportsSimulator(true));
+  if(localStorage.getItem('hikkiDev')==='1')add(root,'Simular partida completa',()=>sportsSimulator(true));
   add(root,'Copiar relatório técnico',async()=>{
     const lines=labels.map(label=>label+' — '+values.get(label).textContent);
     await navigator.clipboard.writeText(APP_VERSION+' · '+new Date().toISOString()+'\n'+lines.join('\n'));
