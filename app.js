@@ -20,7 +20,7 @@ const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const es
     tx.onabort=()=>reject(conflict?Error('Já existe um registro nessa data. Abra-o para complementar.'):tx.error);
   });
   await load();
-}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor','reminder-screen','study-screen','home-dialog','global-search-screen','sport-screen','sport-simulation');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
+}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor','reminder-screen','study-screen','home-dialog','global-search-screen','sport-screen','sport-simulation','app-settings');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
   const value=String(text||'').trim();
   if(value.length<=limit)return value;
   const prefix=value.slice(0,limit+1);
@@ -83,13 +83,88 @@ const themes={
   ember:['Ember','#261918','#442c26','#ffbc9c'],
   sakura:['Sakura','#271a29','#442d42','#fac1df'],
   monochrome:['Monochrome','#191a1b','#2d3032','#e1e4e6'],
-  harmony:['Harmony','#18212b','#283542','#c3d5e7']
+  harmony:['Harmony','#11171e','#283542','#c3d5e7'],
+  custom:['Custom','#19232e','#243445','#b8d8fb']
 };
+const customThemeKey='hikkiCustomTheme';
+const customDefaults={background:'#19232e',surface:'#243445',accent:'#b8d8fb'};
+function normalizeCustomTheme(value){
+  return Object.fromEntries(Object.entries(customDefaults).map(([key,fallback])=>{
+    const color=value?.[key];
+    return [key,typeof color==='string'&&/^#[\da-f]{6}$/i.test(color)?color.toLowerCase():fallback];
+  }));
+}
+function readCustomTheme(){
+  try{return normalizeCustomTheme(JSON.parse(localStorage.getItem(customThemeKey)||'null'))}
+  catch{return {...customDefaults}}
+}
+function colorLuminance(color){
+  const [r,g,b]=color.slice(1).match(/../g).map(pair=>{
+    const value=parseInt(pair,16)/255;
+    return value<=0.04045?value/12.92:((value+0.055)/1.055)**2.4;
+  });
+  return 0.2126*r+0.7152*g+0.0722*b;
+}
+function colorContrast(a,b){
+  const values=[colorLuminance(a),colorLuminance(b)].sort((x,y)=>y-x);
+  return (values[0]+0.05)/(values[1]+0.05);
+}
+function customThemeValid(palette){
+  const text='#f2f6fb';
+  return [palette.background,palette.surface].every(color=>colorContrast(text,color)>=4.5&&colorContrast(palette.accent,color)>=4.5);
+}
+function activeCustomTheme(){
+  const colors=readCustomTheme();
+  return customThemeValid(colors)?colors:customDefaults;
+}
+function customThemeEditor(back){
+  settingsFrame('Custom Edition',back);
+  dlg.classList.add('app-settings');
+  const form=document.createElement('form');
+  form.className='custom-theme-form';
+  const heading=document.createElement('p');
+  heading.textContent='Escolha duas superfícies escuras e um destaque com contraste suficiente.';
+  form.append(heading);
+  const original=activeCustomTheme();
+  for(const [key,label] of [['background','Fundo'],['surface','Superfícies'],['accent','Destaque']]){
+    form.append(field(key,label,original[key],'color'));
+  }
+  const preview=tile(form,'<small>PRÉVIA</small><strong>Bom dia.</strong><p>Seu espaço, seu tempo.</p><span>Meu diário</span>','custom-theme-preview');
+  const result=document.createElement('p');
+  result.setAttribute('role','status');
+  const saveButton=document.createElement('button');
+  saveButton.type='submit';saveButton.className='primary';saveButton.textContent='Salvar e aplicar';
+  form.append(result,saveButton);
+  const colors=()=>normalizeCustomTheme(Object.fromEntries(new FormData(form)));
+  const draw=()=>{
+    const palette=colors();
+    for(const [key,value] of Object.entries(palette))preview.style.setProperty('--demo-'+key,value);
+    const valid=customThemeValid(palette);
+    result.textContent=valid?'Contraste adequado para texto e destaques.':'Escolha superfícies mais escuras ou um destaque mais claro.';
+    saveButton.disabled=!valid;
+  };
+  form.oninput=draw;
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if(!customThemeValid(colors()))return;
+    localStorage.setItem(customThemeKey,JSON.stringify(colors()));
+    localStorage.setItem('hikkiTheme','custom');
+    applyTheme();render();back();
+  };
+  add(form,'Restaurar cores iniciais',()=>{
+    for(const [key,color] of Object.entries(customDefaults))form.elements[key].value=color;
+    draw();
+  });
+  dlg.append(form);draw();
+}
 function currentTheme(){const theme=localStorage.getItem('hikkiTheme');return Object.hasOwn(themes,theme)?theme:'forest'}
 function applyTheme(){
   const theme=currentTheme();
-  document.documentElement.dataset.theme=theme;
-  document.querySelector('meta[name=theme-color]').content=themes[theme][1];
+  const root=document.documentElement;
+  root.dataset.theme=theme;
+  const custom=activeCustomTheme();
+  for(const [key,value] of Object.entries(custom))root.style.setProperty('--custom-'+key,value);
+  document.querySelector('meta[name=theme-color]').content=theme==='custom'?custom.background:themes[theme][1];
   const h=document.querySelector('#brand');
   if(h)h.title=themes[theme][0]+' Edition';
 }
@@ -4319,7 +4394,7 @@ if(r.type==='noteLabel'){
   if(!r.deleted)noteLabels.push({title:r.title,color:safeColor(r.color)});
   continue;
 }
-const attachments=[];for(const a of r.attachments||[]){const b=new Uint8Array(await a.blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));attachments.push({name:a.name,type:a.blob.type,data:btoa(s),caption:a.caption,paragraph:a.paragraph})}data.push({...r,attachments});await new Promise(resolve=>setTimeout(resolve,0))}const blob=new Blob([packBackup(JSON.stringify({format:'hikki-notes',version:1,items:data,homeLayout:homePreferences(),...(noteLabels.length?{noteLabels}: {}),...(diaryFeelings.length?{diaryFeelings}: {})}))],{type:'application/zip'});const name='hikki-backup-'+today()+'-'+Date.now()+'.zip';if(window.Capacitor?.isNativePlatform?.()){const plugin=window.Capacitor.Plugins.HikkiBackup;if(!plugin)throw Error('Seletor nativo indisponível (R45)');await plugin.begin();for(let offset=0;offset<blob.size;offset+=196608){const bytes=new Uint8Array(await blob.slice(offset,offset+196608).arrayBuffer());let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));await plugin.append({data:btoa(raw)});await new Promise(resolve=>setTimeout(resolve,0))}const result=await plugin.save({name});if(result?.bytes!==blob.size||blob.size<22)throw Error('Gravação não confirmada');localStorage.setItem('lastBackup',today());hikkiAlert('Backup salvo e verificado: '+name+' ('+result.bytes+' bytes)')}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);hikkiAlert('Download solicitado. Confira o arquivo na pasta de downloads.')}}catch(e){hikkiAlert('Não foi possível exportar o backup: '+(e.message||e))}finally{backupBusy=false}}async function restore(file,verified=false){if(!file||file.size===0)throw Error('Arquivo vazio (0 bytes). Gere um novo backup.');if(localStorage.getItem('pin')&&!verified){askAreaPin(()=>restore(file,true));return}const b=JSON.parse(await unpackBackup(file));if(b.format!=='hikki-notes'||b.version!==1||!Array.isArray(b.items))throw Error('Backup incompatível');const ids=new Set();const items=b.items.map(r=>{if(!r||typeof r.id!=='string'||!r.id||ids.has(r.id)||!Object.hasOwn(types,r.type)|| (r.attachments!=null&&!Array.isArray(r.attachments)))throw Error('Registro inválido');ids.add(r.id);if(r.tags!=null&&(!Array.isArray(r.tags)||r.tags.some(tag=>typeof tag!=='string')))throw Error('Etiquetas inválidas');if(r.moodTags!=null&&(!Array.isArray(r.moodTags)||r.moodTags.some(tag=>typeof tag!=='string')))throw Error('Sentimentos inválidos');for(const k of ['title','body','category','date','time','tasks','parent','link','mood'])if(r[k]!=null&&typeof r[k]!=='string')throw Error('Campo inválido: '+k);return {...r,attachments:(r.attachments||[]).map(a=>{if(!a||typeof a.name!=='string'||typeof a.data!=='string'||typeof a.type!=='string')throw Error('Anexo inválido');return {name:a.name,blob:new Blob([Uint8Array.from(atob(a.data),c=>c.charCodeAt(0))],{type:a.type}),...(typeof a.caption==='string'?{caption:a.caption}:{}),...(Number.isInteger(a.paragraph)?{paragraph:a.paragraph}:{})}})}});if(!await hikkiConfirm('Mesclar backup com os dados atuais? Registros com o mesmo ID serão substituídos.'))return;if(items.some(r=>r.privateReminder)&&!localStorage.getItem('pin'))return hikkiAlert('Configure um PIN antes de restaurar este backup com lembretes privados.');const labels=[];
+const attachments=[];for(const a of r.attachments||[]){const b=new Uint8Array(await a.blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));attachments.push({name:a.name,type:a.blob.type,data:btoa(s),caption:a.caption,paragraph:a.paragraph})}data.push({...r,attachments});await new Promise(resolve=>setTimeout(resolve,0))}const blob=new Blob([packBackup(JSON.stringify({format:'hikki-notes',version:1,items:data,homeLayout:homePreferences(),appearance:{theme:currentTheme(),custom:activeCustomTheme()},...(noteLabels.length?{noteLabels}: {}),...(diaryFeelings.length?{diaryFeelings}: {})}))],{type:'application/zip'});const name='hikki-backup-'+today()+'-'+Date.now()+'.zip';if(window.Capacitor?.isNativePlatform?.()){const plugin=window.Capacitor.Plugins.HikkiBackup;if(!plugin)throw Error('Seletor nativo indisponível (R45)');await plugin.begin();for(let offset=0;offset<blob.size;offset+=196608){const bytes=new Uint8Array(await blob.slice(offset,offset+196608).arrayBuffer());let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));await plugin.append({data:btoa(raw)});await new Promise(resolve=>setTimeout(resolve,0))}const result=await plugin.save({name});if(result?.bytes!==blob.size||blob.size<22)throw Error('Gravação não confirmada');localStorage.setItem('lastBackup',today());hikkiAlert('Backup salvo e verificado: '+name+' ('+result.bytes+' bytes)')}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);hikkiAlert('Download solicitado. Confira o arquivo na pasta de downloads.')}}catch(e){hikkiAlert('Não foi possível exportar o backup: '+(e.message||e))}finally{backupBusy=false}}async function restore(file,verified=false){if(!file||file.size===0)throw Error('Arquivo vazio (0 bytes). Gere um novo backup.');if(localStorage.getItem('pin')&&!verified){askAreaPin(()=>restore(file,true));return}const b=JSON.parse(await unpackBackup(file));if(b.format!=='hikki-notes'||b.version!==1||!Array.isArray(b.items))throw Error('Backup incompatível');const ids=new Set();const items=b.items.map(r=>{if(!r||typeof r.id!=='string'||!r.id||ids.has(r.id)||!Object.hasOwn(types,r.type)|| (r.attachments!=null&&!Array.isArray(r.attachments)))throw Error('Registro inválido');ids.add(r.id);if(r.tags!=null&&(!Array.isArray(r.tags)||r.tags.some(tag=>typeof tag!=='string')))throw Error('Etiquetas inválidas');if(r.moodTags!=null&&(!Array.isArray(r.moodTags)||r.moodTags.some(tag=>typeof tag!=='string')))throw Error('Sentimentos inválidos');for(const k of ['title','body','category','date','time','tasks','parent','link','mood'])if(r[k]!=null&&typeof r[k]!=='string')throw Error('Campo inválido: '+k);return {...r,attachments:(r.attachments||[]).map(a=>{if(!a||typeof a.name!=='string'||typeof a.data!=='string'||typeof a.type!=='string')throw Error('Anexo inválido');return {name:a.name,blob:new Blob([Uint8Array.from(atob(a.data),c=>c.charCodeAt(0))],{type:a.type}),...(typeof a.caption==='string'?{caption:a.caption}:{}),...(Number.isInteger(a.paragraph)?{paragraph:a.paragraph}:{})}})}});if(!await hikkiConfirm('Mesclar backup com os dados atuais? Registros com o mesmo ID serão substituídos.'))return;if(items.some(r=>r.privateReminder)&&!localStorage.getItem('pin'))return hikkiAlert('Configure um PIN antes de restaurar este backup com lembretes privados.');const labels=[];
 if(b.noteLabels!==undefined){
   if(!Array.isArray(b.noteLabels))throw Error('Cores de etiqueta inválidas');
   const colors=new Map();
@@ -4338,11 +4413,42 @@ if(b.diaryFeelings!==undefined){
 }
 await write([...items,...labels,...feelings]);
 if(b.homeLayout&&typeof b.homeLayout==='object'&&!Array.isArray(b.homeLayout))localStorage.setItem(homePreferenceKey,JSON.stringify(normalizeHome(b.homeLayout)));
+if(b.appearance&&typeof b.appearance==='object'){
+  const restored=b.appearance.theme;
+  const palette=normalizeCustomTheme(b.appearance.custom);
+  if(b.appearance.custom&&customThemeValid(palette))localStorage.setItem(customThemeKey,JSON.stringify(palette));
+  if(typeof restored==='string'&&Object.hasOwn(themes,restored))localStorage.setItem('hikkiTheme',restored);
+  applyTheme();
+}
 dlg.close();render();hikkiAlert('Backup restaurado com sucesso: '+items.length+' registro(s).')}
 async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')}function lock(){main.classList.remove('notes-space','diary-space','sport-space');clearCalendarUrls();privateView=false;areaGranted=false;locked=true;main.dataset.tab='0';dlg.close();$('#nav').replaceChildren();main.innerHTML='<h1>Hikki Notes</h1><p>Digite seu PIN</p>';const i=document.createElement('input');i.type='password';main.append(i);add(main,'Desbloquear',async()=>{if(await hash(i.value)===localStorage.getItem('pin')){grantPinSession();locked=false;render();openNotificationMatch();openLinkedNote()}else hikkiAlert('PIN incorreto')},'primary')}
 setInterval(updateClock,1000);function notificationPayload(r){const linked=get(r.link);
 const linkedArea=({note:1,diary:2,subject:4,unit:4,topic:4,flash:4})[linked?.type];
 const visible=r.notificationPrivacy==='public'&&!r.privateReminder&&!areaNeedsPin(3)&&!areaNeedsPin(linkedArea)&&!pinAreas().includes('all');return [visible?(r.title||'Lembrete'):'Hikki Notes',{body:visible?(r.notificationMessage||r.body||'Você tem um lembrete pendente.'):'Você tem um lembrete pendente. Abra o aplicativo para visualizar.',tag:r.id,icon:'./icon-192.png',timestamp:Date.now(),...(linked?.type==='note'&&!r.privateReminder?{data:{noteReminder:r.id}}:{})}]}let checkingAlerts=false;
+const notificationCategories={
+  personal:'Lembretes pessoais',academic:'Compromissos acadêmicos',private:'Lembretes privados',sports:'Lembretes pré-jogo'
+};
+function notificationCategory(record){
+  if(record.privateReminder)return 'private';
+  if(record.source==='ava')return 'academic';
+  if(record.source==='sports'||record.id?.startsWith('football-'))return 'sports';
+  return 'personal';
+}
+const allowsLocalNotification=record=>localStorage.getItem('hikkiAlerts-'+notificationCategory(record))!=='0';
+function settingsNotificationCategories(root){
+  const group=tile(root,'<h2>Categorias de avisos locais</h2>','settings-notifications');
+  for(const [key,label] of Object.entries(notificationCategories)){
+    const pref='hikkiAlerts-'+key;
+    const toggle=field(key,label,localStorage.getItem(pref)!=='0','checkbox');
+    const input=toggle.querySelector('input');
+    input.onchange=act(async()=>{
+      localStorage.setItem(pref,input.checked?'1':'0');
+      await syncNativeAlerts();
+    });
+    group.append(toggle);
+  }
+  add(root,'Alertas ao vivo do Meu Time',teamSettings);
+}
 async function checkAlerts(){
   if(nativeAlerts()||!db||checkingAlerts||!localStorage.getItem('reminderAlerts')||!('Notification' in window)||Notification.permission!=='granted')return;
   checkingAlerts=true;
@@ -4351,7 +4457,7 @@ async function checkAlerts(){
     if(!reg)return;
     const now=Date.now();
     for(const r of rows){
-      if(r.type!=='reminder'||r.deleted||r.done||r.id.startsWith('football-')&&!teamReminderEnabled(r))continue;
+      if(r.type!=='reminder'||r.deleted||r.done||!allowsLocalNotification(r)||r.id.startsWith('football-')&&!teamReminderEnabled(r))continue;
       const due=reminderTimes(r).alert;
       const key=String(+due);
       if(!due||+due>now||r.alerted===key||!reminderLead(r)&&r.alerted===r.date+'T'+r.time)continue;
@@ -4393,6 +4499,7 @@ function openAbout(){
   }
   if(dlg.dataset.page==='about')return;
   settingsFrame('Sobre o Hikki Notes',settings);
+  dlg.classList.add('app-settings');
   dlg.dataset.page='about';
   const tap=button('Sobre o Hikki Notes',openAbout,'about-tap');
   dlg.querySelector('.screen-head h2').replaceChildren(tap);
@@ -4405,7 +4512,8 @@ function openAbout(){
 function organizeSettings(){
   const nodes=[...dlg.children];
   const find=text=>nodes.find(node=>node.tagName==='BUTTON'&&node.textContent.includes(text));
-  settingsFrame('Ajustes',()=>dlg.close());
+  settingsFrame('Configurações',()=>dlg.close());
+  dlg.classList.add('app-settings');
   tile(dlg,'<img src="./icon-192.png" alt=""><div><strong>Hikki Notes</strong><small>'+
     esc(APP_VERSION+' · '+themes[currentTheme()][0]+' Edition')+'</small></div>','settings-brand');
   function group(label){
@@ -4425,6 +4533,7 @@ function organizeSettings(){
   }
   function page(title,...children){
     settingsFrame(title,settings);
+    dlg.classList.add('app-settings');
     const list=group('Preferências');
     list.classList.add('settings-content');
     list.append(...children.filter(Boolean));
@@ -4432,10 +4541,13 @@ function organizeSettings(){
   }
   const appearance=()=>{
     settingsFrame('Aparência',settings);
+    dlg.classList.add('app-settings');
     const gallery=document.createElement('div');
     gallery.className='theme-gallery';
     for(const [id,[name,bg,card,accent]] of Object.entries(themes)){
+      const colors=id==='custom'?activeCustomTheme():{background:bg,surface:card,accent};
       const choice=button('',()=>{
+        if(id==='custom'){customThemeEditor(appearance);return}
         localStorage.setItem('hikkiTheme',id);
         applyTheme();
         render();
@@ -4444,12 +4556,14 @@ function organizeSettings(){
       },'theme-swatch');
       choice.dataset.themeChoice=id;
       choice.setAttribute('aria-pressed',String(currentTheme()===id));
-      choice.style.cssText='--swatch-bg:'+bg+';--swatch-card:'+card+';--swatch-accent:'+accent;
+      choice.style.cssText='--swatch-bg:'+colors.background+';--swatch-card:'+colors.surface+';--swatch-accent:'+colors.accent;
       choice.innerHTML='<span class="swatch-preview"><strong>Hikki Notes</strong><i></i><i></i></span><strong>'+name+
         ' Edition</strong><small>'+(currentTheme()===id?'Selecionado':'Selecionar')+'</small>';
       gallery.append(choice);
     }
     dlg.append(gallery);
+    const meta=tile(dlg,'<small>TEMA ATIVO</small><h2>'+esc(themes[currentTheme()][0])+' Edition</h2><p>Seu espaço, seu tempo.</p>','settings-theme-live');
+    add(meta,'Editar tema Custom',()=>customThemeEditor(appearance),'tile-action');
     const motion=find('animações');
     if(motion)add(dlg,motion.textContent,()=>{motion.click();appearance()},'settings-switch-action');
   };
@@ -4459,6 +4573,7 @@ function organizeSettings(){
   list=group('Preferências');
   entry(list,'Notificações','Avisos e permissões',3,()=>{
     const content=page('Notificações',find('notificações'));
+    settingsNotificationCategories(content);
     showLocalAlertStatus(content);
   });
   entry(list,'Privacidade e segurança','PIN, áreas protegidas e bloqueio automático',2,()=>page('Privacidade e segurança',
@@ -4477,11 +4592,19 @@ function organizeSettings(){
   list=group('Aplicativo');
   if(!window.Capacitor?.isNativePlatform?.())entry(list,'Instalar aplicativo','Adicionar à tela inicial',0,installHikki);
   entry(list,'Verificar atualizações','Consultar a versão disponível',0,()=>find('Verificar atualizações').click());
+  entry(list,'Ajuda','Backup, acesso e avisos',0,()=>{
+    const help=page('Ajuda');
+    for(const [title,text] of [
+      ['Backup','Exporte um ZIP e guarde uma cópia em local seguro antes de atualizar ou trocar de aparelho.'],
+      ['PIN','As áreas protegidas exigem o PIN configurado. A proteção controla o acesso dentro do aplicativo.'],
+      ['Avisos','A entrega de avisos depende das permissões e dos canais do Android. Confira o diagnóstico em Notificações.']
+    ])tile(help,'<h2>'+title+'</h2><p>'+text+'</p>','settings-info');
+  });
   entry(list,'Sobre o Hikki Notes','Versão e créditos',0,openAbout);
   if(localStorage.getItem('hikkiDev')){
     list=group('Central do desenvolvedor');
     entry(list,'Testes de notificações','Permissões e avisos de teste',3,developerPanel);
-    entry(list,'Diagnóstico esportivo','ESPN, monitor e Firebase',3,()=>{dlg.close();teamSettings()});
+    entry(list,'Diagnóstico esportivo','ESPN, monitor e Firebase',3,teamDiagnostic);
     entry(list,'Simulação esportiva','Partida fictícia e notificações locais',3,sportsSimulator);
     entry(list,'Desativar modo desenvolvedor','Recolher as ferramentas de teste',0,()=>{
       window.Capacitor?.Plugins?.HikkiSports?.setRemoteTest?.({enabled:false})?.catch(console.warn);
@@ -4492,6 +4615,7 @@ function organizeSettings(){
 }
 function trashPage(area=0){
   settingsFrame('Lixeira',settings);
+  dlg.classList.add('app-settings');
   const typeByArea=[
     [],['note','folder'],['diary'],['reminder'],['subject','unit','topic','flash','session','college','material','assessment']
   ];
@@ -4552,7 +4676,7 @@ function syncNativeAlerts(){
     const notifications=[];
     const used=new Set();
     if(allowed)for(const r of rows){
-      if(r.type!=='reminder'||r.deleted||r.done||!r.date||!r.time)continue;
+      if(r.type!=='reminder'||r.deleted||r.done||!r.date||!r.time||!allowsLocalNotification(r))continue;
       const match=/^football-espn-(\d{1,24})$/.exec(r.id)?.[1];
       if(match&&!teamReminderEnabled(r))continue;
       const at=reminderTimes(r).alert;

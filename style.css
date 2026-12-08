@@ -925,3 +925,29 @@ div.sport-central,section.sport-central{margin:0;padding:0;background:none;borde
 .sport-icon-preview{display:flex;align-items:center;gap:8px}
 .sport-icon-preview svg{width:18px;height:18px}
 .sport-screen .segmented button[aria-pressed="true"],.sport-space .segmented button[aria-pressed="true"]{background:var(--control);color:var(--accent);border:1px solid var(--accent)}
+
+/* Configurações e tema personalizado */
+:root[data-theme="custom"]{
+  --bg:var(--custom-background);--card:var(--custom-surface);--accent:var(--custom-accent);
+  --control:color-mix(in srgb,var(--card),var(--text) 6%);--border:color-mix(in srgb,var(--card),var(--text) 21%);
+  --selected:color-mix(in srgb,var(--card),var(--accent) 17%);--text:#f2f6fb;--muted:#ced8e3;--page-accent:var(--accent)
+}
+[data-theme="custom"] :is(.tone-1,.tone-2,.tone-3,.tone-4,.tone-5){--tone:var(--accent)}
+dialog.app-settings{padding-bottom:max(22px,env(safe-area-inset-bottom))}
+.app-settings .screen-head h2{font-size:clamp(1.08rem,5vw,1.35rem);overflow-wrap:anywhere}
+.app-settings h3{margin:16px 0 7px}
+.app-settings .settings-row{min-height:53px;padding:8px 0;gap:9px}
+.app-settings .settings-copy{gap:2px}
+.app-settings .settings-group{padding-inline:11px}
+.app-settings .settings-content>button{min-height:44px}
+.app-settings .settings-theme-live,.app-settings .settings-info{padding:12px;margin-top:11px}
+.app-settings .settings-info h2,.app-settings .settings-notifications h2{margin:0 0 5px;font-size:1rem}
+.app-settings .settings-info p{margin:0}
+.settings-content .settings-notifications{padding:8px;margin:8px 0}
+.settings-notifications label,.custom-theme-form label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin:0;overflow-wrap:anywhere}
+.settings-notifications input{width:18px;height:18px;flex:none;margin:0}
+.custom-theme-form input[type="color"]{width:53px;min-height:42px;margin:0;padding:3px;flex:none}
+.custom-theme-form>button{min-height:44px}
+.custom-theme-preview.card{background:var(--demo-background);color:#f2f6fb;border-color:var(--demo-accent)}
+.custom-theme-preview strong{display:block;font-size:1.3rem}
+.custom-theme-preview span{display:block;background:var(--demo-surface);color:var(--demo-accent);padding:7px;border-radius:8px}

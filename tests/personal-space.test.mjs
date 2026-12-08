@@ -1015,3 +1015,37 @@ test('Sports details show only ESPN metrics with both teams, including confirmed
     assert.equal(await page.locator('.sport-stat strong').count(),2);
   });
 });
+
+test('Custom appearance validates contrast, applies across areas and persists through reload',async()=>{
+  await openApp(async page=>{
+    await page.getByRole('button',{name:'Ajustes'}).click();
+    await page.getByRole('button',{name:/^Aparência/}).click();
+    await page.getByRole('button',{name:/Custom Edition/}).click();
+    const form=page.locator('.custom-theme-form');
+    await form.getByLabel('Fundo').fill('#ffffff');
+    assert.equal(await form.getByRole('button',{name:'Salvar e aplicar'}).isDisabled(),true);
+    await form.getByLabel('Fundo').fill('#101820');
+    await form.getByLabel('Destaque').fill('#e4da9a');
+    await form.getByRole('button',{name:'Salvar e aplicar'}).click();
+    await page.reload();
+    for(const tab of ['Início','Notas','Diário','Lembretes','Estudos']){
+      await page.locator('#nav').getByRole('button',{name:tab,exact:true}).click();
+      assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'custom');
+      assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()),'#101820');
+    }
+  });
+});
+
+test('Local notification category choices persist without altering the other categories',async()=>{
+  await openApp(async page=>{
+    await page.getByRole('button',{name:'Ajustes'}).click();
+    await page.getByRole('button',{name:/^Notificações/}).click();
+    await page.getByLabel('Compromissos acadêmicos',{exact:true}).uncheck();
+    await page.reload();
+    const state=await page.evaluate(()=>[
+      allowsLocalNotification({source:'ava'}),allowsLocalNotification({id:'personal'}),
+      allowsLocalNotification({id:'football-espn-1'}),allowsLocalNotification({privateReminder:true})
+    ]);
+    assert.deepEqual(state,[false,true,true,true]);
+  });
+});
