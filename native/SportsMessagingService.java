@@ -32,27 +32,40 @@ public class SportsMessagingService extends FirebaseMessagingService {
     prefs.edit().putLong("lastReceivedAt", System.currentTimeMillis()).apply();
 
     RemoteMessage.Notification notification = message.getNotification();
-    if (notification == null || !NotificationManagerCompat.from(this).areNotificationsEnabled()) return;
+    String title = notification == null ? message.getData().get("title") : notification.getTitle();
+    String body = notification == null ? message.getData().get("body") : notification.getBody();
+    if (title == null || body == null || !NotificationManagerCompat.from(this).areNotificationsEnabled()) return;
     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-    if (kind != null && !HikkiSportsPlugin.enabled(prefs, kind)) return;
-    if (event != null && event.equals(prefs.getString("lastDisplayedEvent", ""))) return;
+    String testTopic = prefs.getString("remoteTestTopic", "");
+    boolean test = !testTopic.isEmpty() && ("/topics/" + testTopic).equals(message.getFrom());
+    if (!test && (kind == null || !HikkiSportsPlugin.enabled(prefs, kind))) return;
+    String identity = event == null ? message.getMessageId() : event;
+    if (identity != null && (identity.equals(prefs.getString("lastDisplayedEvent", "")) ||
+        java.util.Arrays.asList(prefs.getString("displayedEvents", "").split("\n")).contains(identity))) return;
     ensureChannel(this);
     Intent launch = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-    if (match != null) launch.putExtra("matchId", match);
-    int request = event == null ? 0 : event.hashCode();
+    if (!test && match != null && match.matches("[0-9]{1,24}")) launch.putExtra("matchId", match);
+    int request = identity == null ? 0 : identity.hashCode();
     var builder = new NotificationCompat.Builder(this, CHANNEL)
       .setSmallIcon(R.drawable.ic_stat_sports)
-      .setContentTitle(notification.getTitle())
-      .setContentText(notification.getBody())
-      .setStyle(new NotificationCompat.BigTextStyle().bigText(notification.getBody()))
+      .setContentTitle(title)
+      .setContentText(body)
+      .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
       .setPriority(NotificationCompat.PRIORITY_HIGH)
+      .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+      .setOnlyAlertOnce(true)
       .setAutoCancel(true)
       .setContentIntent(PendingIntent.getActivity(this, request, launch,
         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     try {
-      String tag = event == null ? message.getMessageId() : event;
-      getSystemService(NotificationManager.class).notify(tag, 0, builder.build());
-      if (event != null) prefs.edit().putString("lastDisplayedEvent", event).apply();
+      getSystemService(NotificationManager.class).notify(identity, 0, builder.build());
+      if (identity != null && !identity.contains("\n")) {
+        var history = new java.util.ArrayDeque<String>(java.util.Arrays.asList(prefs.getString("displayedEvents", "").split("\n")));
+        history.remove("");
+        history.addLast(identity);
+        while (history.size() > 128) history.removeFirst();
+        prefs.edit().putString("displayedEvents", android.text.TextUtils.join("\n", history)).apply();
+      }
     } catch (SecurityException ignored) {
       // Permission can be revoked between the check and notify.
     }

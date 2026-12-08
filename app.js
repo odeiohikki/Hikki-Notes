@@ -20,7 +20,7 @@ const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog');const es
     tx.onabort=()=>reject(conflict?Error('Já existe um registro nessa data. Abra-o para complementar.'):tx.error);
   });
   await load();
-}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor','reminder-screen','study-screen','home-dialog','global-search-screen');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
+}function act(fn){return async()=>{try{await fn()}catch(e){hikkiAlert('Não foi possível concluir: '+e.message)}}}let dialogUrls=[];function clearDialogUrls(){dialogUrls.forEach(u=>URL.revokeObjectURL(u));dialogUrls=[]}function resetDialog(){dlg.classList.remove('settings-screen','space-editor','space-screen','note-sheet','notes-editor','notes-folder-editor','notes-reminder-editor','diary-screen','diary-reader','diary-editor','reminder-screen','study-screen','home-dialog','global-search-screen','sport-screen','sport-simulation');delete dlg.dataset.editor;delete dlg.dataset.page;delete dlg.dataset.noteKind;clearDialogUrls();dlg.oncancel=null;dlg.replaceChildren()}dlg.addEventListener('close',()=>{if(!dlg.open)clearDialogUrls()});function button(t,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=act(fn);return b}function add(el,t,fn,cls){el.append(button(t,fn,cls))}function section(t){const h=document.createElement('h2');h.textContent=t;main.append(h)}function card(html=''){const c=document.createElement('div');c.className='card';c.innerHTML=html;main.append(c);return c}function heading(t,s=''){main.innerHTML=`<h1>${esc(t)}</h1><p class="muted">${esc(s)}</p>`}let tabMotion;function go(i){if(i!==2)diarySearch=false;privateView=false;teamExpanded=false;areaGranted=pinSession();const previous=tab;tabMotion?.cancel();tab=i;query='';folder='';subject='';unit='';render();if(previous===i)return;window.scrollTo(0,0);if(!localStorage.getItem('noMotion')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&main.animate){const direction=i>previous?1:-1;tabMotion=main.animate([{transform:'translateX('+(direction*48)+'px)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:260,easing:'cubic-bezier(.22,.7,.25,1)'});}}function search(){const i=document.createElement('input');i.placeholder='Pesquisar';i.value=query;i.oninput=()=>{query=i.value;render();const n=main.querySelector('input');n.focus();n.setSelectionRange(query.length,query.length)};main.append(i)}const normalizeSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();function matches(r,q){const hay=normalizeSearch([r.title,r.body,r.category,r.tasks,r.mood,r.date,...(r.tags||[]),...(r.moodTags||[])].join(' '));return normalizeSearch(q).trim().split(/\s+/).every(t=>hay.includes(t))}function match(r){return matches(r,query)}function title(r){return r.title||types[r.type]||'Sem título'}function formatted(text){return esc(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}function shortPreview(text,limit){
   const value=String(text||'').trim();
   if(value.length<=limit)return value;
   const prefix=value.slice(0,limit+1);
@@ -422,15 +422,22 @@ const homeRenderers={
   favorites(area){homeNoteCards(area,true)},
   team(area){
     const team=homeTeamInfo();
-    const entry=button('',homeTeamAction,'home-team home-module tone-5');
+    const sports=areaNeedsPin(3)?{}:teamGames();
+    const game=sports.live||sports.next?.[0]||sports.past?.[0];
+    const detail=game?.status==='LIVE'?
+      (liveFresh(game)?'Ao vivo · '+sportsState(game):'Último placar conhecido')+' · '+sportsScore(game)+
+        (liveFresh(game)&&game.lastEvent?.text?' · '+shortPreview(game.lastEvent.text,60):''):
+      game?.status==='FT'?[teamOutcome(game),sportsScore(game),game.league].filter(Boolean).join(' · '):
+      game?[teamOpponent(game),matchStamp(game),teamScheduled(game)?teamReminderState(game):''].filter(Boolean).join(' · '):
+      'Partidas, resultados e notícias';
+    const entry=button('',()=>game?homeAction(3,()=>{teamExpanded=true;render();return teamDetails(game)}):homeTeamAction(),'home-team home-module tone-5');
     entry.innerHTML='<div class="home-module-label">'+folderGlyph('trophy')+' Meu Time</div><span class="home-team-line">'+
-      '<span class="home-team-crest">'+folderGlyph('trophy')+'</span><span><strong>'+esc(team?.name||
-      (localStorage.getItem('hikkiEspnTeamId')?'Meu clube':'Configurar meu time'))+'</strong><small>Partidas, resultados e notícias</small></span><span aria-hidden="true">›</span></span>';
-    if(/^https:\/\/[^\s]+$/i.test(team?.crest||'')){
-      const img=document.createElement('img');img.alt='';img.loading='lazy';img.src=team.crest;
-      img.onerror=()=>img.remove();entry.querySelector('.home-team-crest').prepend(img);
-    }
+      '<span class="home-team-crest"></span><span><strong>'+esc(team?.name||
+      (localStorage.getItem('hikkiEspnTeamId')?'Palmeiras':'Configurar meu time'))+'</strong><small>'+esc(detail)+'</small></span><span aria-hidden="true">›</span></span>';
+    entry.querySelector('.home-team-crest').append(sportCrest(team?.name,team?.crest));
+    if(game?.status==='LIVE'&&liveFresh(game))entry.dataset.sportLive='true';
     area.append(entry);
+
   }
 };
 function homeNoteCards(area,favorites){
@@ -488,7 +495,7 @@ function homeResumeStudy(target){
 function homeRefresh(){
   if(tab!==0||locked||dlg.open)return;
   const hero=main.querySelector('.home-greeting-new');
-  if(hero?.dataset.stamp?.slice(0,10)!==today())render();
+  if(hero?.dataset.stamp?.slice(0,10)!==today()||main.querySelector('[data-sport-live]')&&!liveFresh(teamGames().live||{}))render();
   else homeUpdateGreeting();
 }
 setInterval(homeRefresh,15000);
@@ -508,7 +515,7 @@ function progressMeter(value,total,label){
   wrapper.append(bar,text);
   return wrapper;
 }
-function render(){clearCalendarUrls();main.classList.remove('notes-space','diary-space');if(locked)return;if(folder&&(!get(folder)||get(folder).deleted||hiddenByParent(get(folder))))folder='';if(subject&&(!get(subject)||get(subject).deleted)){subject='';unit=''}if(unit&&(!get(unit)||get(unit).deleted))unit='';$('#nav').replaceChildren(...tabs.map((t,i)=>{const b=button('',()=>go(i),i===tab?'active':'');b.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[i]}</svg>${t}`;b.setAttribute("aria-current",i===tab?"page":"false");if(i===4&&readStudyTimer())b.classList.add('study-nav-active');return b}));main.dataset.tab=String(tab);document.documentElement.dataset.area=String(tab);if(areaNeedsPin(tab)&&!pinSession()&&!areaGranted){areaGate();return}heading(tabs[tab],['Seu espaço pessoal','Ideias, projetos e pensamentos','Um espaço para suas memórias','Organize seus compromissos','Acompanhe seu aprendizado'][tab]);if(tab===0){homeView();return}if(tab===1)notesView();if(tab===2)diaryView();if(tab===3){reminderView()}if(tab===4){study()}}
+function render(){clearCalendarUrls();main.classList.remove('notes-space','diary-space','sport-space');if(locked)return;if(folder&&(!get(folder)||get(folder).deleted||hiddenByParent(get(folder))))folder='';if(subject&&(!get(subject)||get(subject).deleted)){subject='';unit=''}if(unit&&(!get(unit)||get(unit).deleted))unit='';$('#nav').replaceChildren(...tabs.map((t,i)=>{const b=button('',()=>go(i),i===tab?'active':'');b.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[i]}</svg>${t}`;b.setAttribute("aria-current",i===tab?"page":"false");if(i===4&&readStudyTimer())b.classList.add('study-nav-active');return b}));main.dataset.tab=String(tab);document.documentElement.dataset.area=String(tab);if(areaNeedsPin(tab)&&!pinSession()&&!areaGranted){areaGate();return}heading(tabs[tab],['Seu espaço pessoal','Ideias, projetos e pensamentos','Um espaço para suas memórias','Organize seus compromissos','Acompanhe seu aprendizado'][tab]);if(tab===0){homeView();return}if(tab===1)notesView();if(tab===2)diaryView();if(tab===3){reminderView()}if(tab===4){study()}}
 let noteTag='';
 const noteKinds={notebook:'Caderninho',list:'Lista',dual:'Dupla',board:'Mural',table:'Tabela',script:'Roteiro'};
 const noteStyle={
@@ -2145,47 +2152,186 @@ Object.assign(folderIcons,{money:'M12 2v20M17 6H9a4 3 0 0 0 0 6h6a4 3 0 0 1 0 6H
 let notesFilter='Todos';
 function reminderDate(r){const tomorrow=shift(today(),1);return [r.date===today()?'Hoje':r.date===tomorrow?'Amanhã':r.date?new Date(r.date+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long'}):'Sem data',r.time].filter(Boolean).join(' · ')}
 
-let teamBusy=false,teamExpanded=false,teamFilter='next',teamAttempt=0,teamError='';
+let teamBusy=false,teamExpanded=false,teamFilter='next',teamAttempt=0,teamError='',teamFailures=0;
 function teamCache(){try{return JSON.parse(localStorage.getItem('hikkiTeamCache')||'{}')}catch{return {}}}
 let sportsImageDb;
 function openSportsImages(){if(!sportsImageDb)sportsImageDb=new Promise((resolve,reject)=>{const req=indexedDB.open('hikki-sports-images',1);req.onupgradeneeded=()=>req.result.createObjectStore('crests');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)}).catch(e=>{sportsImageDb=null;throw e});return sportsImageDb}
 async function sportsImageRead(url){const db=await openSportsImages();return new Promise((resolve,reject)=>{const req=db.transaction('crests').objectStore('crests').get(url);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function sportsImageWrite(url,blob){const db=await openSportsImages();return new Promise((resolve,reject)=>{const tx=db.transaction('crests','readwrite'),store=tx.objectStore('crests');store.put({blob,at:Date.now()},url);const req=store.openCursor();let count=0;req.onsuccess=()=>{const c=req.result;if(!c)return;if(Date.now()-c.value.at>30*86400000||++count>150)c.delete();c.continue()};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
 async function cachedSportsImage(url){try{const hit=await sportsImageRead(url);if(hit?.blob&&Date.now()-hit.at<30*86400000)return URL.createObjectURL(hit.blob);const response=await fetch(url,{signal:AbortSignal.timeout(5000)});if(!response.ok)return url;const blob=await response.blob();if(!/^image\/(png|jpeg|webp|gif)$/.test(blob.type)||blob.size>524288||!blob.size)return url;await sportsImageWrite(url,blob);return URL.createObjectURL(blob)}catch{return url}}
-const sportsCrestLookups=new Map();
-function normalizeClub(name){return String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
-async function alternateSportsCrest(name){const key=normalizeClub(name);if(!key)return null;if(sportsCrestLookups.has(key))return sportsCrestLookups.get(key);const task=(async()=>{try{const storageKey='hikkiCrestLookup:'+key;let old;try{old=JSON.parse(localStorage.getItem(storageKey)||'null')}catch{}if(old&&Date.now()-old.at<7*86400000)return old.url;const url='https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t='+encodeURIComponent(name);const http=window.Capacitor?.Plugins?.CapacitorHttp;let data;if(window.Capacitor?.isNativePlatform?.()&&http){const res=await http.get({url,connectTimeout:5000,readTimeout:5000,responseType:'json'});if(res.status!==200)return null;data=typeof res.data==='string'?JSON.parse(res.data):res.data}else{const res=await fetch(url,{signal:AbortSignal.timeout(5000)});if(!res.ok)return null;data=await res.json()}const matches=(data.teams||[]).filter(t=>t.strSport==='Soccer'&&/^(Brazil|Brasil)$/i.test(t.strCountry||'')&&[t.strTeam,t.strTeamAlternate].some(n=>normalizeClub(n)===key));const badge=matches.length===1?matches[0].strBadge:null;const safe=typeof badge==='string'&&/^https:\/\/(?:www|r2)\.thesportsdb\.com\//.test(badge)?badge:null;localStorage.setItem(storageKey,JSON.stringify({at:Date.now(),url:safe}));return safe}catch{return null}})();sportsCrestLookups.set(key,task);return task}
 function sportsConfig(){try{return JSON.parse(localStorage.getItem('hikkiSportsConfig')||'{}')}catch{return {}}}
 async function refreshSportsConfig(){const old=sportsConfig();if(Date.now()-(old.at||0)<86400000)return;try{const url='https://odeiohikki.github.io/Hikki-Notes/sports-config.json';let data;const http=window.Capacitor?.Plugins?.CapacitorHttp;if(window.Capacitor?.isNativePlatform?.()&&http){const r=await http.get({url,connectTimeout:5000,readTimeout:5000,responseType:'json'});if(r.status!==200)return;data=typeof r.data==='string'?JSON.parse(r.data):r.data}else{const r=await fetch(url,{signal:AbortSignal.timeout(5000),cache:'no-store'});if(!r.ok)return;data=await r.json()}if(data.version!==1||!data.crests||typeof data.crests!=='object')return;const crests=Object.fromEntries(Object.entries(data.crests).filter(([k,v])=>k.length<100&&typeof v==='string'&&/^https:\/\/(?:a\.espncdn\.com|upload\.wikimedia\.org|www\.thesportsdb\.com|r2\.thesportsdb\.com)\//.test(v)));localStorage.setItem('hikkiSportsConfig',JSON.stringify({at:Date.now(),crests}))}catch{}}
 function sportsCrest(team){return team.logo||team.logos?.[0]?.href||(team.id?'https://a.espncdn.com/i/teamlogos/soccer/500/'+encodeURIComponent(team.id)+'.png':'')}
 async function teamRequest(path){const url='https://site.api.espn.com/apis/site/v2/sports/soccer/'+path;const native=window.Capacitor?.isNativePlatform?.();if(native){const http=window.Capacitor?.Plugins?.CapacitorHttp;if(!http?.get)throw Error('Transporte HTTP nativo indisponível.');let res;try{res=await http.get({url,headers:{Accept:'application/json'},connectTimeout:15000,readTimeout:20000,responseType:'json'})}catch(e){throw Error('Falha de conexão nativa com ESPN: '+String(e?.message||e))}if(res.status<200||res.status>=300)throw Error('ESPN: HTTP '+res.status);const data=typeof res.data==='string'?JSON.parse(res.data):res.data;if(!data||typeof data!=='object')throw Error('Resposta inválida da ESPN');return data}const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const res=await fetch(url,{signal:controller.signal});if(!res.ok)throw Error('ESPN: HTTP '+res.status);return await res.json()}catch(e){throw Error('Conexão web com ESPN: '+e.message)}finally{clearTimeout(timer)}}
-function teamSettings(){resetDialog();const h=document.createElement('h2');h.textContent='Meu Time · Configurações';dlg.append(h);const p=document.createElement('p');p.textContent='Fonte ESPN';dlg.append(p);const auto=field('teamAuto','Criar lembrete pré-jogo ao sincronizar',localStorage.getItem('hikkiTeamAuto')==='1','checkbox');const lead=field('teamLead','Avisar antes do jogo',localStorage.getItem('hikkiTeamLead')||'30','select',[['0','No início'],['15','15 minutos'],['30','30 minutos'],['60','1 hora']]);auto.classList.add('team-toggle');dlg.append(auto,lead);const sports=window.Capacitor?.Plugins?.HikkiSports;if(sports){const status=document.createElement('p');status.textContent='Consultando notificações ao vivo…';dlg.append(status);const controls=[];for(const [kind,label] of [['start','Início da partida'],['goals','Gols do Palmeiras'],['opponent','Gols do adversário'],['correction','Correções de placar'],['interval','Intervalo'],['second','Segundo tempo'],['end','Fim da partida']]){const push=field('teamPush-'+kind,label,false,'checkbox');push.classList.add('team-toggle');const input=push.querySelector('input');input.disabled=true;dlg.append(push);controls.push([kind,input]);input.addEventListener('change',async()=>{const desired=input.checked;input.disabled=true;try{await sports.setEnabled({kind,enabled:desired});status.textContent='Preferência atualizada.'}catch(e){input.checked=!desired;status.textContent='Não foi possível alterar: '+String(e.message||e)}finally{input.disabled=false}})}sports.status().then(v=>{for(const [kind,input] of controls){input.checked=!!v[kind];input.disabled=false}status.textContent=[
-  v.permission?'Notificações autorizadas':'Notificações bloqueadas no Android',
-  v.channelEnabled===false?'Canal Meu Time bloqueado':v.channelEnabled?'Canal Meu Time ativo':'Canal desconhecido',
-  v.registered===true?'Registro Firebase disponível':v.registered===false?'Registro Firebase indisponível':'Registro Firebase desconhecido',
-  v.lastReceivedAt?'Última mensagem observada pelo app: '+new Date(v.lastReceivedAt).toLocaleString('pt-BR'):'Recebimento pelo app: desconhecido'
-].join(' · ')}).catch(()=>{status.textContent='Firebase indisponível nesta instalação.'})}const diagnostic=document.createElement('p');diagnostic.className='muted';dlg.append(diagnostic);const diagnose=async()=>{diagnostic.textContent='Verificando servidor…';try{const url='https://hikki-notes-sports.odeiohikki.workers.dev/health';const http=window.Capacitor?.Plugins?.CapacitorHttp;let data;if(window.Capacitor?.isNativePlatform?.()&&http){const r=await http.get({url,connectTimeout:8000,readTimeout:8000,responseType:'json'});if(r.status!==200)throw Error('HTTP '+r.status);data=typeof r.data==='string'?JSON.parse(r.data):r.data}else{const r=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('HTTP '+r.status);data=await r.json()}if(![2,3,4].includes(data.version)||data.kv!==true)throw Error('Servidor ainda não atualizado');diagnostic.textContent='Servidor online · KV disponível · Firebase: '+(data.firebase===true?'autorização validada':data.firebase===false?'falha de autorização':'aguardando verificação')+(data.checkedAt?' · '+new Date(data.checkedAt).toLocaleString('pt-BR'):'')+
-  ' · ESPN no dispositivo: '+(teamError?'falha recente':teamCache().at?'última consulta '+new Date(teamCache().at).toLocaleString('pt-BR'):'desconhecido')+
-  ' · Monitor: '+(data.monitor?.at?new Date(data.monitor.at).toLocaleString('pt-BR'):'desconhecido')+
-  (data.monitor?.error?' · '+data.monitor.error:'')+
-  ' · Último evento: '+sportObservation(data.monitor?.lastDetected)+
-  ' · Última aceitação FCM: '+sportObservation(data.monitor?.lastAccepted)}catch(e){diagnostic.textContent='Diagnóstico indisponível: '+String(e.message||e)}};
-add(dlg,'Diagnóstico esportivo',diagnose);
-if(localStorage.getItem('hikkiDev'))add(dlg,'Copiar diagnóstico esportivo',async()=>{
-  await diagnose();
-  const native=await sports?.status?.().catch(()=>null);
-  const health=native?[
-    'Permissão '+String(native.permission),'Canal '+String(native.channelEnabled??'desconhecido'),
-    'Registro Firebase '+String(native.registered??'desconhecido'),
-    'Recebimento observado '+(native.lastReceivedAt?new Date(native.lastReceivedAt).toISOString():'desconhecido')
-  ].join(' · '):'Diagnóstico Android indisponível';
-  await navigator.clipboard.writeText(APP_VERSION+' · '+new Date().toISOString()+'\n'+diagnostic.textContent+'\n'+health);
-});
-add(dlg,'Salvar',async()=>{localStorage.removeItem('hikkiTeamKey');localStorage.removeItem('hikkiTeamQuota');localStorage.setItem('hikkiTeamAuto',auto.querySelector('input').checked?'1':'0');localStorage.setItem('hikkiTeamLead',lead.querySelector('select').value);dlg.close();render();if(auto.querySelector('input').checked)await teamSync(true);await syncNativeAlerts()},'primary');add(dlg,'Fechar',()=>dlg.close());dlg.showModal()}
+const sportAlertKinds=[
+  ['start','Início da partida',true],['goals','Gols do Palmeiras',true],['opponent','Gols do adversário',true],
+  ['correction','Correções de placar',true],['interval','Intervalo',false],['second','Segundo tempo',false],
+  ['end','Fim da partida',true],['schedule','Alterações de data e horário',true]
+];
+function teamScreen(title,back){
+  settingsFrame(title,back);
+  dlg.classList.add('sport-screen');
+  const root=document.createElement('div');
+  root.className='sport-settings';
+  dlg.append(root);
+  return root;
+}
+function teamSettings(){
+  const root=teamScreen('Preferências esportivas',()=>dlg.close());
+  const club=tile(root,'<div class="sport-module-label">Clube acompanhado</div><strong>Palmeiras</strong>','sport-club');
+  club.prepend(sportCrest('Palmeiras',homeTeamInfo()?.crest));
+  const timing=tile(root,'<h2>Lembretes de partidas</h2>','sport-setting-card');
+  const auto=field('teamAuto','Criar lembretes automaticamente',localStorage.getItem('hikkiTeamAuto')==='1','checkbox');
+  const leads=teamLeadOptions.map(([n,label])=>[String(n),label]);
+  if(!leads.some(([n])=>Number(n)===teamLead()))leads.push([String(teamLead()),teamLead()?teamLead()+' minutos':'No início']);
+  const lead=field('teamLead','Avisar antes da partida',String(teamLead()),'select',leads);
+  timing.append(auto,lead);
+  const alerts=tile(root,'<h2>Alertas via Firebase</h2>','sport-setting-card');
+  const sports=window.Capacitor?.Plugins?.HikkiSports;
+  const fields=new Map();
+  for(const [kind,label,suggested] of sportAlertKinds){
+    const toggle=field(kind,label,suggested,'checkbox');
+    const input=toggle.querySelector('input');
+    input.disabled=true;
+    fields.set(kind,input);
+    alerts.append(toggle);
+  }
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  status.textContent=sports?'Consultando preferências salvas…':'Configuração disponível no Android com Firebase.';
+  alerts.append(status);
+  let initial=null;
+  sports?.status?.().then(state=>{
+    initial=state;
+    for(const [kind,input] of fields){
+      const suggestion=sportAlertKinds.find(([key])=>key===kind)[2];
+      input.checked=state.configured===false?suggestion:!!state[kind];
+      input.disabled=!(kind in state);
+    }
+    status.textContent=state.configured===false?'Preferências sugeridas. Salve para solicitar as inscrições.':'Preferências do dispositivo.';
+  }).catch(()=>{status.textContent='Firebase indisponível nesta instalação.'});
+  const sync=tile(root,'<h2>Sincronização</h2><p>Fonte de dados · ESPN</p>','sport-setting-card');
+  const automatic=field('sportAutoSync','Sincronização automática',localStorage.getItem('hikkiTeamAutoSync')!=='0','checkbox');
+  sync.append(automatic);
+  add(sync,'Diagnóstico esportivo',teamDiagnostic);
+  add(sync,'Prévia das notificações',teamNotificationPreview);
+  const saveButton=button('Salvar preferências',async()=>{
+    localStorage.setItem('hikkiTeamAuto',auto.querySelector('input').checked?'1':'0');
+    localStorage.setItem('hikkiTeamLead',lead.querySelector('select').value);
+    localStorage.setItem('hikkiTeamAutoSync',automatic.querySelector('input').checked?'1':'0');
+    saveButton.disabled=true;
+    const failed=[];
+    try{
+      await refreshTeamReminders(teamCache().games||[]);
+      if(initial)for(const [kind,input] of fields){
+        if(input.disabled||initial.configured!==false&&!!initial[kind]===input.checked)continue;
+        try{await sports.setEnabled({kind,enabled:input.checked});initial[kind]=input.checked}
+        catch{failed.push(sportAlertKinds.find(([value])=>value===kind)[1])}
+      }
+      if(failed.length){status.textContent='Inscrições não confirmadas: '+failed.join(', ');return}
+      dlg.close();render();
+      if(auto.querySelector('input').checked)await teamSync(true);
+    }finally{saveButton.disabled=false}
+  },'primary');
+  root.append(saveButton);
+}
+async function sportsServiceHealth(){
+  const url='https://hikki-notes-sports.odeiohikki.workers.dev/health';
+  const http=window.Capacitor?.Plugins?.CapacitorHttp;
+  let data;
+  if(window.Capacitor?.isNativePlatform?.()&&http){
+    const response=await http.get({url,connectTimeout:8000,readTimeout:8000,responseType:'json'});
+    if(response.status!==200)throw Error('HTTP '+response.status);
+    data=typeof response.data==='string'?JSON.parse(response.data):response.data;
+  }else{
+    const response=await fetch(url,{signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    data=await response.json();
+  }
+  if(data.service!=='Hikki Notes Sports'||data.kv!==true)throw Error('Resposta não verificável');
+  return data;
+}
+function teamDiagnostic(){
+  const root=teamScreen('Diagnóstico esportivo',teamSettings);
+  const labels=['Conexão com a ESPN','Serviço esportivo','Registro no Firebase','Permissão Android','Canal de notificações',
+    'Monitoramento de partidas','Último evento detectado','Último envio aceito pelo FCM','Última mensagem recebida'];
+  const list=tile(root,'','sport-diagnostic');
+  const values=new Map();
+  for(const label of labels){
+    const row=document.createElement('div');
+    row.innerHTML='<strong>'+label+'</strong><small>Aguardando diagnóstico</small>';
+    list.append(row);values.set(label,row.lastChild);
+  }
+  const show=(i,text)=>{values.get(labels[i]).textContent=text};
+  const stamp=at=>Number.isFinite(at)&&at>0?new Date(at).toLocaleString('pt-BR'):'hora não informada';
+  const state=(value,yes,no)=>value===true?yes:value===false?no:'Não verificável';
+  const sports=window.Capacitor?.Plugins?.HikkiSports;
+  const diagnose=button('Executar diagnóstico completo',async()=>{
+    diagnose.disabled=true;
+    for(const value of values.values())value.textContent='Consultando…';
+    try{
+      const [espn,server,native]=await Promise.allSettled([
+        teamRequest('all/scoreboard?limit=1'),sportsServiceHealth(),sports?.status?.()
+      ]);
+      show(0,espn.status==='fulfilled'&&Array.isArray(espn.value?.events)?'Verificada · '+stamp(Date.now()):'Falha ou resposta inválida');
+      const health=server.status==='fulfilled'?server.value:null;
+      const failure=server.status==='rejected'&&/^HTTP \d{3}$/.test(server.reason?.message||'')?' · '+server.reason.message:'';
+      show(1,health?'Verificado · versão '+(Number(health.version)||'não informada')+' · '+stamp(Date.now()):'Indisponível'+failure);
+      const device=native.status==='fulfilled'?native.value:null;
+      show(2,state(device?.registered,'Registro disponível','Registro indisponível')+' · Servidor: '+state(health?.firebase,'autorização verificada','falha de autorização'));
+      show(3,state(device?.permission,'Notificações autorizadas','Bloqueadas no Android'));
+      show(4,state(device?.channelEnabled,'Canal ativo','Canal bloqueado'));
+      const monitor=health?.monitor;
+      show(5,monitor?.at?(monitor.error?'Falha relatada · ':'Última execução · ')+stamp(monitor.at):'Não verificável');
+      show(6,sportObservation(monitor?.lastDetected));
+      show(7,sportObservation(monitor?.lastAccepted));
+      show(8,device?.lastReceivedAt?'Observada pelo app · '+stamp(device.lastReceivedAt):'Recebimento não verificável');
+    }finally{diagnose.disabled=false}
+  },'primary');
+  root.append(diagnose);
+  add(root,'Preparar teste via Firebase',async()=>{
+    if(!sports?.setRemoteTest)return hikkiAlert('Teste remoto exige Android e envio autenticado no Firebase.');
+    if(!await hikkiConfirm('Preparar um tópico temporário para o teste? Nenhuma mensagem será enviada pelo aplicativo.'))return;
+    const session=await sports.setRemoteTest({enabled:true});
+    if(!session.topic)throw Error('Inscrição de teste não confirmada.');
+    const panel=notesSubdialog('Teste Firebase autorizado');
+    panel.classList.add('sport-screen');
+    const info=document.createElement('p');
+    info.textContent='Use um remetente autenticado do projeto hikki-notes para enviar ao tópico temporário. Tópico: '+session.topic;
+    panel.append(info);
+    add(panel,'Encerrar inscrição de teste',async()=>{await sports.setRemoteTest({enabled:false});panel.close()});
+  });
+  add(root,'Simular partida completa',()=>sportsSimulator(true));
+  add(root,'Copiar relatório técnico',async()=>{
+    const lines=labels.map(label=>label+' — '+values.get(label).textContent);
+    await navigator.clipboard.writeText(APP_VERSION+' · '+new Date().toISOString()+'\n'+lines.join('\n'));
+    hikkiAlert('Relatório copiado.');
+  });
+}
+function teamNotificationPreview(){
+  const root=teamScreen('Prévia das notificações',teamSettings);
+  tile(root,'<p>Exemplos de apresentação. Nenhum aviso será enviado.</p>','sport-empty');
+  for(const [label,body] of [['Lembrete de partida','O Verdão entra em campo em breve.'],['Início','Começou a partida!'],
+    ['Gol','GOOOOL DO VERDÃO!'],['Correção','O placar foi corrigido.'],['Fim de jogo','Confira o resultado na central.']]){
+    tile(root,'<small>HIKKI NOTES · MEU TIME</small><h2>'+label+'</h2><p>'+body+'</p>','sport-setting-card');
+  }
+  sectionHeader(root,'Identidade no Android');
+  const icons=[
+    ['Hikki Notes', 'M11,22V13C5,13 2,9 2,4C7,4 11,6 12,10C13,5 17,3 22,3C22,9 18,13 13,13V22Z'],
+    ['Lembretes', 'M12,2A2,2 0 0,1 14,4V5C17,6 18,9 18,12V16L21,19H3L6,16V12C6,9 7,6 10,5V4A2,2 0 0,1 12,2ZM9,20H15A3,3 0 0,1 9,20Z'],
+    ['Estudos', 'M1,9L12,3L23,9L12,15ZM5,13L12,17L19,13V18Q12,24 5,18ZM21,12L23,11V19H21Z'],
+    ['Diário', 'M2,4Q7,2 11,6V21Q7,17 2,19ZM22,4Q17,2 13,6V21Q17,17 22,19Z'],
+    ['Meu Time', 'M12,2A10,10 0 1,1 12,22A10,10 0 1,1 12,2ZM12,4A8,8 0 1,0 12,20A8,8 0 1,0 12,4ZM12,8L16,11L14.5,16H9.5L8,11ZM10,4H14L12,7ZM4,9L7,11L6,15L4,13ZM20,9L17,11L18,15L20,13ZM7,18L9,17L11,20H9ZM17,18L15,17L13,20H15Z']
+  ];
+  for(const [label,path] of icons){
+    const row=tile(root,'','sport-icon-preview');
+    row.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="'+path+'"/></svg><span>'+label+'</span>';
+  }
+}
 function sportObservation(event){
   return event?.at?event.kind+' · partida '+event.matchId+' · '+new Date(event.at).toLocaleString('pt-BR'):'desconhecida';
 }
-function parseEspnGames(events,id){return events.flatMap(e=>{const c=e.competitions?.[0],h=c?.competitors?.find(x=>x.homeAway==='home'),a=c?.competitors?.find(x=>x.homeAway==='away');if(!h||!a||![h,a].some(x=>String(x.team?.id)===String(id))||!e.id||!Number.isFinite(Date.parse(e.date)))return [];const t=c.status?.type||e.status?.type||{},score=x=>x.score?.value??x.score?.displayValue??x.score??null;return [{id:'espn-'+e.id,date:e.date,status:/POSTPONED|CANCELED|CANCELLED|ABANDONED/i.test(t.name||'')?'OFF':t.state==='in'?'LIVE':t.completed?'FT':t.name==='STATUS_SCHEDULED'?(e.timeValid===false||c.timeValid===false?'TBD':'NS'):'TBD',home:h.team.displayName||h.team.name,away:a.team.displayName||a.team.name,homeId:h.team.id,awayId:a.team.id,league:e.league?.name||e.league?.displayName||e.leagues?.[0]?.name||e.season?.name||'Futebol',homeLogo:sportsCrest(h.team),awayLogo:sportsCrest(a.team),rawStatus:t.name||'',clock:c.status?.displayClock||e.status?.displayClock||'',detail:t.description||'',leagueId:e.league?.slug||'',goals:{home:score(h),away:score(a)}}]})}
+function parseEspnGames(events,id){return events.flatMap(e=>{const c=e.competitions?.[0],h=c?.competitors?.find(x=>x.homeAway==='home'),a=c?.competitors?.find(x=>x.homeAway==='away');if(!h?.team||!a?.team||![h,a].some(x=>String(x.team.id)===String(id))||!e.id)return [];const t=c.status?.type||e.status?.type||{},score=x=>x.score?.value??x.score?.displayValue??x.score??null;return [{id:'espn-'+e.id,date:e.date,status:/POSTPONED|CANCELED|CANCELLED|ABANDONED|SUSPENDED/i.test(t.name||'')?'OFF':t.state==='in'?'LIVE':t.completed?'FT':t.name==='STATUS_SCHEDULED'?(e.timeValid===false||c.timeValid===false||!Number.isFinite(Date.parse(e.date))?'TBD':'NS'):'TBD',home:h.team.displayName||h.team.name,away:a.team.displayName||a.team.name,homeId:h.team.id,awayId:a.team.id,league:e.league?.name||e.league?.displayName||e.leagues?.[0]?.name||e.season?.name||'Futebol',homeLogo:sportsCrest(h.team),awayLogo:sportsCrest(a.team),rawStatus:t.name||'',clock:c.status?.displayClock||e.status?.displayClock||'',detail:t.detail||t.description||'',lastEvent:c.lastPlay||e.lastPlay||null,leagueId:e.league?.slug||'',goals:{home:score(h),away:score(a)},winner:h.winner===true?'home':a.winner===true?'away':null}]})}
 async function teamSync(silent=false){if(teamBusy)return;teamBusy=true;teamError='';teamAttempt=Date.now();if(tab===3&&!dlg.open)render();try{await refreshSportsConfig();const savedId=localStorage.getItem('hikkiEspnTeamId');const list=savedId?null:await teamRequest('bra.1/teams?limit=100&lang=pt&region=br');const team=savedId?{id:savedId}:list.sports?.flatMap(s=>s.leagues||[]).flatMap(l=>l.teams||[]).map(x=>x.team).find(t=>/palmeiras/i.test(t.displayName||t.name||''));if(!team?.id)throw Error('Palmeiras não encontrado na ESPN.');localStorage.setItem('hikkiEspnTeamId',String(team.id));const base='all/teams/'+encodeURIComponent(team.id)+'/schedule?lang=pt&region=br';const espnDay=new Date().toISOString().slice(0,10).replaceAll('-','');
 const [future,past,history,scoreboard]=await Promise.allSettled([
   teamRequest(base+'&fixture=true'),teamRequest(base),teamRequest(base+'&fixture=false'),
@@ -2194,15 +2340,18 @@ const [future,past,history,scoreboard]=await Promise.allSettled([
 const events=result=>result.status==='fulfilled'&&Array.isArray(result.value.events)?result.value.events:null;
 if(![future,scoreboard,past,history].some(result=>events(result)))throw Error('Não foi possível consultar os próximos jogos na ESPN.');
 const parsed=parseEspnGames([...(events(future)||[]),...(events(history)||[]),...(events(past)||[]),...(events(scoreboard)||[])],team.id)
-  .map(game=>({...game,observedAt:Date.now()})).sort((a,b)=>Number(a.status==='FT'||a.status==='LIVE')-Number(b.status==='FT'||b.status==='LIVE'));const previous=(teamCache().games||[]).filter(g=>g.status==='FT'||g.status==='LIVE'||(!events(future)||!events(past)&&Date.parse(g.date)<Date.now()));const merged=new Map(previous.map(g=>[g.id,g]));
+  .map(game=>({...game,observedAt:Date.now()})).sort((a,b)=>Number(a.status==='FT'||a.status==='LIVE')-Number(b.status==='FT'||b.status==='LIVE'));const previous=teamCache().games||[];const merged=new Map(previous.map(g=>[g.id,g]));
 for(const game of parsed){
   const old=merged.get(game.id);
-  if((old?.status==='FT'||old?.status==='LIVE')&&['NS','TBD'].includes(game.status)&&old.date===game.date)continue;
+  if(old?.date===game.date&&(old.status==='FT'&&game.status!=='FT'||
+    old.status==='LIVE'&&['NS','TBD'].includes(game.status)))continue;
   merged.set(game.id,game);
 }
-const clean=[...merged.values()].filter(g=>Date.parse(g.date)>Date.now()-30*86400000&&Date.parse(g.date)<Date.now()+90*86400000).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));if(localStorage.getItem('hikkiTeamAuto')==='1'){const changes=[];for(const g of clean){if(g.status!=='NS'){const old=rows.find(r=>r.id==='football-'+g.id);if(old&&!old.deleted&&!old.done&&['OFF','TBD'].includes(g.status)){changes.push({...old,done:true,teamSuspended:true,updated:Date.now()})}continue;}const at=new Date(+new Date(g.date)-Number(localStorage.getItem('hikkiTeamLead')||30)*60000);if(!Number.isFinite(+at)||+at<=Date.now())continue;const id='football-'+g.id;const old=rows.find(r=>r.id===id);if(old?.deleted||(old?.done&&!old.teamSuspended))continue;if(!old?.teamSuspended&&old?.date===at.getFullYear()+'-'+String(at.getMonth()+1).padStart(2,'0')+'-'+String(at.getDate()).padStart(2,'0')&&old?.time===String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0')&&old?.title===g.home+' × '+g.away)continue;const date=at.getFullYear()+'-'+String(at.getMonth()+1).padStart(2,'0')+'-'+String(at.getDate()).padStart(2,'0');const time=String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');changes.push({...old,id,type:'reminder',created:old?.created||Date.now(),updated:Date.now(),done:false,teamSuspended:false,title:g.home+' × '+g.away,body:g.league+' · Jogo às '+new Date(g.date).toLocaleString('pt-BR'),category:'Meu Time',date,time,repeat:'none',notificationPrivacy:'public',folderColor:'#91C9AA',folderIcon:'calendar'})}if(changes.length)await write(changes)}localStorage.setItem('hikkiTeamCache',JSON.stringify({games:clean,at:Date.now(),team:{id:team.id,name:team.displayName||team.name||(String(teamCache().team?.id)===String(team.id)?teamCache().team.name:undefined),crest:sportsCrest(team)}}));if(tab===0&&!dlg.open&&!locked)render();if(!silent)hikkiAlert('Calendário sincronizado: '+clean.length+' partidas.')}catch(error){teamError='Não foi possível atualizar a ESPN. Confira a conexão e tente novamente.';if(!silent)throw error}finally{teamBusy=false;if(tab===3&&!dlg.open)render()}}
+const clean=[...merged.values()].filter(g=>g.status==='TBD'&&!Number.isFinite(Date.parse(g.date))||Date.parse(g.date)>Date.now()-30*86400000&&Date.parse(g.date)<Date.now()+90*86400000).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+await refreshTeamReminders(clean);
+localStorage.setItem('hikkiTeamCache',JSON.stringify({games:clean,at:Date.now(),team:{id:team.id,name:team.displayName||team.name||(String(teamCache().team?.id)===String(team.id)?teamCache().team.name:undefined),crest:sportsCrest(team)}}));teamFailures=0;if(tab===0&&!dlg.open&&!locked)render();if(!silent)hikkiAlert('Calendário sincronizado: '+clean.length+' partidas.')}catch(error){teamFailures++;teamError='Não foi possível atualizar a ESPN. Confira a conexão e tente novamente.';if(!silent)throw error}finally{teamBusy=false;if(tab===3&&!dlg.open)render()}}
 function liveFresh(game){
-  return Number.isFinite(game.observedAt)&&Date.now()-game.observedAt<3*60_000;
+  return Number.isFinite(game.observedAt)&&Date.now()>=game.observedAt&&Date.now()-game.observedAt<3*60_000;
 }
 function matchTimeline(root,data){
   const plays=Array.isArray(data.keyEvents)?data.keyEvents:[];
@@ -2210,14 +2359,17 @@ function matchTimeline(root,data){
     const m=/^(\d+)(?:\+(\d+))?/.exec(p.clock?.displayValue||'');
     return m?Number(m[1])+Number(m[2]||0)/100:Infinity;
   };
-  const events=plays.filter(p=>p.scoringPlay||/goal|card|gol|cartão/i.test(p.type?.text||'')).sort((a,b)=>minute(a)-minute(b));
+  const periodOf=p=>Number(p.period?.number??p.period)||0;
+  const events=plays.filter(p=>p.scoringPlay||/goal|card|gol|cartão|substitution|substitui|penalty|pênalti/i.test(p.type?.text||''))
+    .sort((a,b)=>(periodOf(a)&&periodOf(b)?periodOf(a)-periodOf(b):0)||minute(a)-minute(b));
   const broadcasts=data.header?.competitions?.[0]?.broadcasts?.flatMap(b=>b.names||[])||[];
   root.replaceChildren();
   if(!events.length)root.textContent='Eventos detalhados indisponíveis.';
   let currentHalf;
   for(const play of events){
     const played=minute(play);
-    const half=Number.isFinite(played)?played<46?'Primeiro tempo':played<91?'Segundo tempo':'Tempo adicional':'Tempo não informado';
+    const period=periodOf(play);
+    const half=period===1?'Primeiro tempo':period===2?'Segundo tempo':period>=3?'Tempo adicional':Number.isFinite(played)?played<46?'Primeiro tempo':played<91?'Segundo tempo':'Tempo adicional':'Tempo não informado';
     if(half!==currentHalf){
       const label=document.createElement('b');
       label.className='timeline-period';
@@ -2230,7 +2382,11 @@ function matchTimeline(root,data){
     const cleaned=clock&&description.startsWith(clock)?description.slice(clock.length).replace(/^[\s’'·:–-]+/,''):description;
     const row=document.createElement('span');
     row.className='match-event';
-    row.textContent=[play.scoringPlay?'⚽':/red|vermelho/i.test(play.type?.text||'')?'🟥':'🟨',clock,play.team?.displayName||play.team?.name,cleaned].filter(Boolean).join(' · ');
+    const kind=play.type?.text||'';
+    const substitution=/substitution|substitui/i.test(kind);
+    const symbol=play.scoringPlay?'⚽':substitution?'↔':/red|vermelho/i.test(kind)?'🟥':/card|cartão/i.test(kind)?'🟨':'•';
+    const score=play.scoringPlay&&play.homeScore!=null&&play.awayScore!=null?play.homeScore+' × '+play.awayScore:'';
+    row.textContent=[symbol,clock,play.team?.displayName||play.team?.name,cleaned,score].filter(Boolean).join(' · ');
     root.append(row);
   }
   if(broadcasts.length){
@@ -2297,12 +2453,7 @@ async function openNotificationMatch(){
     else teamFilter='next';
     teamExpanded=true;
     render();
-    const match=main.querySelector('[data-match="espn-'+id+'"]');
-    if(match){
-      match.querySelector('details').open=true;
-      match.scrollIntoView({block:'nearest'});
-      return;
-    }
+    if(game){await teamDetails(game);return}
     resetDialog();
     const heading=document.createElement('h2');
     heading.textContent='Detalhes da partida';
@@ -2321,57 +2472,299 @@ async function openNotificationMatch(){
   finally{openingMatch=false}
 }
 let teamMonth=new Date(),teamDay=today();
-function teamPanel(){const cache=teamCache();const c=card();c.classList.add('team-panel');const next=cache.games?.find(g=>g.status==='LIVE'&&liveFresh(g))||cache.games?.find(g=>+new Date(g.date)>Date.now()&&!['FT','OFF'].includes(g.status));const heading=button('',()=>{teamExpanded=!teamExpanded;render()},'team-heading');heading.setAttribute('aria-expanded',String(teamExpanded));heading.innerHTML='<span>⚽ Meu Time · Palmeiras</span><span class="team-chevron" aria-hidden="true"></span>';c.append(heading);const p=document.createElement('p');p.className='muted';p.textContent=next?next.home+' × '+next.away+' · '+new Date(next.date).toLocaleDateString('pt-BR'):'Calendário do Verdão';c.append(p);if(!teamExpanded)return;
-c.classList.add('team-central');
-heading.textContent='‹ Lembretes';
-p.remove();
-const last=(cache.games||[]).filter(g=>g.status==='FT').sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))[0];
-const club=tile(c,'<small>Meu clube</small><h2>Palmeiras</h2><p>Sociedade Esportiva Palmeiras</p>','club-hero');
-if(last){
-  const result=document.createElement('div');
-  result.className='club-result';
-  result.innerHTML='<small>Último resultado</small><strong>'+esc(last.home)+' '+esc(last.goals?.home??'—')+' × '+
-    esc(last.goals?.away??'—')+' '+esc(last.away)+'</strong>';
-  club.append(result);
+const sportsStats=[
+  ['possessionPct','Posse de bola'],['totalShots','Finalizações'],['shotsOnTarget','Finalizações no gol'],
+  ['wonCorners','Escanteios'],['foulsCommitted','Faltas'],['yellowCards','Cartões amarelos'],['redCards','Cartões vermelhos']
+];
+const teamLeadOptions=[[5,'5 minutos'],[10,'10 minutos'],[15,'15 minutos'],[30,'30 minutos'],[60,'1 hora'],[120,'2 horas']];
+const teamLead=()=>Number(localStorage.getItem('hikkiTeamLead')??30);
+const teamIdFor=g=>'football-'+g.id;
+const teamReminderEnabled=r=>r.teamOverride==='on'||r.teamOverride!=='off'&&localStorage.getItem('hikkiTeamAuto')==='1';
+const teamScheduled=g=>g.status==='NS'&&Number.isFinite(Date.parse(g.date))&&Date.parse(g.date)>Date.now();
+function teamScheduleRecords(games,overrides=new Map()){
+  return games.flatMap(g=>{
+    if(!/^espn-\d+$/.test(g.id))return [];
+    const id=teamIdFor(g);
+    const override=overrides.get(id);
+    const old=override||get(id);
+    if(old?.deleted||old?.done&&!old.teamSuspended)return [];
+    if(!teamScheduled(g)||!teamReminderEnabled(old||{})){
+      return old&&(override||!old.teamSuspended&&!old.done)?[{...old,done:true,teamSuspended:true}]:[];
+    }
+    const commitment=new Date(g.date);
+    const day=date(commitment),time=commitment.toTimeString().slice(0,5),leadMinutes=teamLead();
+    const title=g.home+' × '+g.away;
+    if(!override&&old&&old.date===day&&old.time===time&&old.leadMinutes===leadMinutes&&old.title===title&&!old.teamSuspended)return [];
+    return [{...old,id,type:'reminder',source:'sports',matchId:g.id,created:old?.created||Date.now(),updated:Date.now(),
+      done:false,teamSuspended:false,title,body:g.league,category:'Meu Time',date:day,time,leadMinutes,
+      repeat:'none',alerted:+commitment-leadMinutes*60000<=Date.now()?String(+commitment-leadMinutes*60000):null,
+      notificationPrivacy:old?.notificationPrivacy||'public',folderColor:'#91C9AA',folderIcon:'calendar'}];
+  });
 }
-if(next){
-  const featured=tile(c,'<small>'+((next.status==='LIVE'&&liveFresh(next))?'Ao vivo':'Próxima partida')+'</small><h2>'+
-    esc(next.home+' × '+next.away)+'</h2><p>'+esc(next.status==='TBD'?'Horário a confirmar':
-    new Date(next.date).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))+'</p>','club-featured');
-  if(next.status==='LIVE'&&next.goals?.home!=null&&next.goals?.away!=null){
-    const score=document.createElement('strong');
-    score.className='featured-score';
-    score.textContent=next.goals.home+' × '+next.goals.away;
-    featured.append(score);
+async function refreshTeamReminders(games){
+  const updates=teamScheduleRecords(games);
+  if(updates.length)await write(updates);
+  else await syncNativeAlerts();
+}
+function teamReminderState(g){
+  const record=get(teamIdFor(g));
+  const on=teamScheduled(g)&&teamReminderEnabled(record||{})&&!record?.deleted&&!(record?.done&&!record.teamSuspended);
+  if(!teamScheduled(g))return 'Horário a confirmar';
+  if(!on)return 'Ativar lembrete';
+  if(Date.parse(g.date)-teamLead()*60000<=Date.now())return 'Horário do aviso já passou';
+  return 'Lembrete '+(teamLead()?teamLead()+' min antes':'no início');
+}
+async function toggleTeamReminder(g){
+  if(!teamScheduled(g))return;
+  const id=teamIdFor(g);
+  const old=get(id);
+  const wasEnabled=teamReminderEnabled(old||{})&&!old?.deleted&&!(old?.done&&!old.teamSuspended);
+  const preference={...old,id,type:'reminder',source:'sports',matchId:g.id,title:g.home+' × '+g.away,deleted:false,
+    teamOverride:wasEnabled?'off':'on',done:false,teamSuspended:!wasEnabled};
+  const updates=teamScheduleRecords([g],new Map([[id,preference]]));
+  if(updates.length)await write(updates);
+}
+function sportCrest(name,url){
+  const span=document.createElement('span');
+  span.className='sport-crest';
+  span.innerHTML=folderGlyph('trophy');
+  const source=sportsConfig().crests?.[name]||url;
+  if(typeof source==='string'&&/^https:\/\/(?:media\.api-sports\.io|a\.espncdn\.com|upload\.wikimedia\.org|www\.thesportsdb\.com|r2\.thesportsdb\.com)\//.test(source)){
+    const img=document.createElement('img');
+    img.alt='';img.loading='lazy';
+    span.prepend(img);
+    cachedSportsImage(source).then(url=>{
+      if(!span.isConnected){
+        if(url.startsWith('blob:'))URL.revokeObjectURL(url);
+        return;
+      }
+      const release=()=>{if(url.startsWith('blob:'))URL.revokeObjectURL(url)};
+      img.onload=release;
+      img.onerror=()=>{release();img.remove()};
+      img.src=url;
+    });
   }
-  add(featured,next.status==='LIVE'?'Acompanhar partida ›':'Ver partida ›',()=>{pendingMatch=next.id.replace(/^espn-/,'');openNotificationMatch()});
+  return span;
 }
-const q=document.createElement('small');q.textContent='Fonte: ESPN · '+(cache.at?'Atualizado '+new Date(cache.at).toLocaleString('pt-BR'):'Ainda não sincronizado');c.append(q);const bar=document.createElement('div');bar.className='row';c.append(bar);add(bar,'Configurar',teamSettings);const sync=button(teamBusy?'Sincronizando…':'Sincronizar',()=>teamSync(false),'primary');
-sync.disabled=teamBusy;
-bar.append(sync);
-if(teamError){const error=document.createElement('p');error.role='status';error.textContent=teamError;c.append(error)}const automatic=active('reminder').filter(r=>r.id.startsWith('football-')).sort((a,b)=>Number(upcoming(b))-Number(upcoming(a))||(b.date||'').localeCompare(a.date||''));
-if(automatic.length){
-  const reminders=document.createElement('details');
-  const label=document.createElement('summary');
-  label.textContent='Lembretes pré-jogo ('+automatic.length+')';
-  reminders.append(label);
-  for(const r of automatic){
-    const status=r.teamSuspended?' · Suspenso':r.done?' · Concluído':isOverdue(r)?' · Vencido':'';
-    add(reminders,title(r)+' · '+reminderDate(r)+status,()=>edit('reminder',r));
+function sportsScore(g){
+  return g.goals?.home!=null&&g.goals?.away!=null?g.goals.home+' × '+g.goals.away:'—';
+}
+function sportsState(g){
+  if(g.status==='LIVE'){
+    if(!liveFresh(g))return 'Dados ao vivo desatualizados';
+    if(/HALF_TIME|HALFTIME/i.test(g.rawStatus||''))return 'Intervalo';
+    return [g.detail,g.clock].filter(Boolean).join(' · ')||'Em andamento';
   }
-  c.append(reminders);
+  if(g.status==='TBD')return 'Horário a confirmar';
+  if(g.status==='FT')return 'Encerrado';
+  if(g.status==='OFF')return g.detail||'Partida suspensa ou adiada';
+  return 'Agendado';
 }
-const filters=document.createElement('div');filters.className='row team-filters';c.append(filters);for(const [id,label] of [['next','Próximos'],['past','Resultados'],['calendar','Calendário']])add(filters,label,()=>{teamFilter=id;render()},teamFilter===id?'primary':'');const games=(cache.games||[]).filter(g=>teamFilter==='past'?g.status==='FT':g.status==='LIVE'||g.status==='OFF'||['NS','TBD'].includes(g.status)&&Date.parse(g.date)>=Date.now());if(teamFilter==='past')games.reverse();
-if(teamFilter==='calendar'){
-  calendarSurface(c,teamMonth,teamDay,value=>{teamMonth=value;render()},value=>{teamDay=value;render()},
-    value=>(cache.games||[]).filter(g=>date(g.date)===value));
-  games.splice(0,games.length,...(cache.games||[]).filter(g=>date(g.date)===teamDay));
-}if(!games.length){const empty=document.createElement('p');empty.textContent=teamFilter==='past'?'Nenhum resultado recente retornado pela ESPN.':'Nenhuma partida nesta categoria.';c.append(empty)}for(const g of games){const el=document.createElement('div');el.className='team-match';el.dataset.match=g.id;const d=document.createElement('small');d.textContent=g.league+' · '+(g.status==='TBD'?new Date(g.date).toLocaleDateString('pt-BR',{timeZone:'UTC'})+' · Horário a confirmar':new Date(g.date).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}));const teams=document.createElement('div');teams.className='team-versus';for(const [name,logo] of [[g.home,g.homeLogo],[g.away,g.awayLogo]]){const side=document.createElement('div');const crest=document.createElement('div');crest.className='team-crest';crest.textContent='⚽';const sources=[sportsConfig().crests?.[name],logo].filter(v=>typeof v==='string'&&/^https:\/\/(?:media\.api-sports\.io|a\.espncdn\.com|upload\.wikimedia\.org|www\.thesportsdb\.com|r2\.thesportsdb\.com)\//.test(v));let alternateTried=false;const tryLogo=()=>{const src=sources.shift();if(!src){crest.textContent='⚽';if(!alternateTried){alternateTried=true;alternateSportsCrest(name).then(url=>{if(url){sources.push(url);tryLogo()}})}return}const img=document.createElement('img');img.alt='';img.loading='eager';let fallback=false;let objectUrl='';img.onload=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);crest.classList.remove('crest-loading')};img.onerror=async()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);if(!fallback){fallback=true;const value=await cachedSportsImage(src);if(value!==src){objectUrl=value;img.src=value;return}}img.remove();tryLogo()};crest.textContent='';crest.append(img);img.src=src};tryLogo();side.append(crest);const label=document.createElement('strong');label.textContent=name;side.append(label);teams.append(side)}el.append(d,teams);
-const state=document.createElement('small');
-state.textContent=({NS:'Agendado',OFF:g.detail||'Partida suspensa ou adiada',TBD:'Horário a confirmar',FT:'Final',LIVE:liveFresh(g)?(/HALF_TIME/i.test(g.rawStatus||'')?'Intervalo':'Ao vivo'):'Dados ao vivo desatualizados'})[g.status]||'Estado indisponível';
-el.append(state);
-if(['LIVE','FT'].includes(g.status)&&g.goals?.home!=null&&g.goals?.away!=null){const score=document.createElement('strong');score.textContent=(g.status==='LIVE'?(liveFresh(g)?(g.clock||'Placar')+' · ':'Último placar conhecido · '):'Placar final · ')+g.goals.home+' × '+g.goals.away;el.append(score)}const details=document.createElement('details');details.className='team-details';const summary=document.createElement('summary');summary.textContent='Detalhes da partida';details.append(summary);let loaded=false;details.addEventListener('toggle',async()=>{if(!details.open||loaded)return;loaded=true;const info=document.createElement('p');info.textContent='Consultando detalhes…';details.querySelectorAll('p').forEach(p=>p.remove());details.append(info);try{const data=await teamRequest('all/summary?event='+encodeURIComponent(g.id.replace(/^espn-/,''))+'&lang=pt&region=br');matchTimeline(info,data);}catch(e){loaded=false;info.textContent='Detalhes indisponíveis nesta fonte.'} });el.append(details);c.append(el)}}
-
+const matchStamp=g=>Number.isFinite(Date.parse(g.date))&&g.status!=='TBD'?
+  new Date(g.date).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Horário a confirmar';
+function teamOpponent(game){
+  const id=localStorage.getItem('hikkiEspnTeamId');
+  return String(game.homeId)===id||/palmeiras/i.test(game.home||'')?game.away:game.home;
+}
+function teamOutcome(g){
+  if(g.status!=='FT'||sportsScore(g)==='—')return '';
+  const id=localStorage.getItem('hikkiEspnTeamId');
+  const home=String(g.homeId)===id||/palmeiras/i.test(g.home||'');
+  const away=String(g.awayId)===id||/palmeiras/i.test(g.away||'');
+  if(home===away)return '';
+  const regulation=Number(g.goals.home)-Number(g.goals.away);
+  const official=regulation||(g.winner==='home'?1:g.winner==='away'?-1:0);
+  const diff=official*(home?1:-1);
+  return diff===0?'Empate':diff>0?'Vitória':'Derrota';
+}
+function teamGames(){
+  const games=Array.isArray(teamCache().games)?teamCache().games:[];
+  return {
+    live:games.find(g=>g.status==='LIVE'),
+    next:games.filter(g=>teamScheduled(g)||g.status==='TBD').sort((a,b)=>Number(a.status==='TBD')-Number(b.status==='TBD')||
+      (Date.parse(a.date)||Infinity)-(Date.parse(b.date)||Infinity)),
+    past:games.filter(g=>g.status==='FT').sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)),
+    all:games
+  };
+}
+function teamFace(g,showScore=true){
+  const line=document.createElement('div');
+  line.className='sport-face';
+  const side=(name,logo)=>{
+    const box=document.createElement('div');
+    const text=document.createElement('strong');
+    text.textContent=name||'Clube a confirmar';
+    box.append(sportCrest(name,logo),text);
+    return box;
+  };
+  const center=document.createElement('div');
+  center.innerHTML='<strong>'+esc(showScore?sportsScore(g):g.status==='NS'?new Date(g.date).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—')+'</strong><small>'+
+    esc(g.status==='NS'?shortDate(date(g.date),{day:'numeric',month:'short'}):g.status==='LIVE'&&!liveFresh(g)?'Dados em cache':sportsState(g))+'</small>';
+  line.append(side(g.home,g.homeLogo),center,side(g.away,g.awayLogo));
+  return line;
+}
+function teamMatchRow(box,g){
+  const row=button('',()=>teamDetails(g),'sport-match-row');
+  row.dataset.match=g.id;
+  const day=g.status==='TBD'||!Number.isFinite(Date.parse(g.date))?'—':new Date(g.date).getDate();
+  row.innerHTML='<span class="sport-day">'+day+'</span><span><strong>'+esc(g.home+' × '+g.away)+'</strong><small>'+
+    esc([g.league,g.status==='FT'?sportsScore(g):matchStamp(g)].filter(Boolean).join(' · '))+'</small></span><span aria-hidden="true">›</span>';
+  box.append(row);
+}
+function teamPanel(){
+  main.replaceChildren();
+  main.classList.add('sport-space');
+  const cache=teamCache(),{live,next,past,all}=teamGames();
+  const root=document.createElement('section');
+  root.className='team-panel sport-central';
+  const head=document.createElement('div');
+  head.className='sport-header';
+  const back=button('‹',()=>{teamExpanded=false;render()});
+  back.setAttribute('aria-label','Voltar a Lembretes');
+  head.append(back);
+  const h=document.createElement('h1');h.textContent='Meu Time';head.append(h);
+  const sync=button('↻',()=>teamSync(false));
+  sync.disabled=teamBusy;
+  sync.setAttribute('aria-label','Sincronizar');
+  const settingsButton=button('⚙',teamSettings);
+  settingsButton.setAttribute('aria-label','Preferências esportivas');
+  head.append(sync,settingsButton);root.append(head);main.append(root);
+  if(teamBusy||teamError){
+    const status=tile(root,'<p>'+esc(teamBusy?'Sincronizando com a ESPN…':teamError)+'</p>','sport-empty');
+    status.setAttribute('role','status');
+  }
+  if(live)teamFeatured(root,live);
+  const identity=homeTeamInfo();
+  const club=tile(root,'','sport-club');
+  const mark=document.createElement('div');
+  mark.className='sport-club-name';
+  const words=document.createElement('div');
+  words.innerHTML='<small>MEU CLUBE</small><strong>Palmeiras</strong><small>Sociedade Esportiva Palmeiras</small>';
+  mark.append(sportCrest('Palmeiras',identity?.crest),words);club.append(mark);
+  if(past[0]){
+    const result=button('',()=>teamDetails(past[0]),'sport-last');
+    result.innerHTML='<small>ÚLTIMO RESULTADO</small>';
+    result.append(teamFace(past[0]));
+    const subtitle=document.createElement('small');
+    subtitle.textContent=[teamOutcome(past[0]),past[0].league].filter(Boolean).join(' · ');
+    result.append(subtitle);club.append(result);
+  }
+  if(!live&&next[0])teamFeatured(root,next[0]);
+  segmented(root,[['next','Próximos'],['past','Resultados'],['calendar','Calendário']],teamFilter,value=>{teamFilter=value;render()});
+  if(teamFilter==='calendar'){
+    const on=value=>all.filter(g=>g.status!=='TBD'&&Number.isFinite(Date.parse(g.date))&&date(g.date)===value);
+    calendarSurface(root,teamMonth,teamDay,value=>{teamMonth=value;teamDay=date(value);render()},value=>{teamDay=value;render()},on);
+    sectionHeader(root,shortDate(teamDay));
+    const items=on(teamDay);
+    if(!items.length)tile(root,'<p>Nenhuma partida nesta data.</p>','sport-empty');
+    items.forEach(g=>teamMatchRow(root,g));
+  }else{
+    const list=teamFilter==='past'?past:next.slice(live?0:1);
+    if(!list.length)tile(root,'<p>'+(teamFilter==='past'?'Nenhum resultado recente.':all.length?'Nenhuma outra partida programada.':'Nenhuma partida sincronizada.')+'</p>','sport-empty');
+    let month;
+    for(const g of list){
+      if(teamFilter==='next'){
+        const group=g.status==='TBD'?'A confirmar':new Date(g.date).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+        if(group!==month){sectionHeader(root,group);month=group}
+      }
+      teamMatchRow(root,g);
+    }
+  }
+  const source=document.createElement('small');
+  source.className='sport-source';
+  source.textContent='Fonte ESPN · '+(cache.at?'Atualizado '+new Date(cache.at).toLocaleString('pt-BR'):'Aguardando sincronização');
+  root.append(source);
+  const automatic=active('reminder').filter(r=>r.id.startsWith('football-'));
+  if(automatic.length){
+    const panel=document.createElement('details');
+    panel.className='sport-reminder-list';
+    const label=document.createElement('summary');
+    label.textContent='Lembretes pré-jogo ('+automatic.length+')';
+    panel.append(label);
+    for(const r of automatic)add(panel,title(r)+' · '+(r.teamSuspended?'Suspenso':reminderDate(r)),()=>edit('reminder',r));
+    root.append(panel);
+  }
+}
+function teamFeatured(root,g){
+  const box=tile(root,'','sport-featured');
+  const heading=document.createElement('div');
+  heading.className='sport-card-head';
+  const fresh=g.status==='LIVE'&&liveFresh(g);
+  heading.innerHTML='<strong>'+esc(g.status==='LIVE'?(fresh?'● AO VIVO':'Dados ao vivo desatualizados'):'PRÓXIMA PARTIDA')+'</strong><small>'+esc(g.league)+'</small>';
+  box.append(heading,teamFace(g,g.status==='LIVE'));
+  if(g.status==='LIVE'){
+    const info=document.createElement('p');
+    info.textContent=fresh?(g.lastEvent?.text||sportsState(g)):'Último placar conhecido · '+(g.observedAt?new Date(g.observedAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'horário desconhecido');
+    box.append(info);
+  }else if(teamScheduled(g))add(box,teamReminderState(g),async()=>{await toggleTeamReminder(g);render()},'sport-quiet');
+  add(box,g.status==='LIVE'?'Acompanhar partida':'Ver partida',()=>teamDetails(g),'sport-detail-action');
+}
+function matchStats(data,g){
+  const teams=data?.boxscore?.teams;
+  if(!Array.isArray(teams))return [];
+  const find=(id,side)=>teams.find(t=>id!=null&&String(t.team?.id)===String(id))||teams.find(t=>t.homeAway===side);
+  const h=find(g.homeId,'home'),a=find(g.awayId,'away');
+  const number=(team,key)=>{
+    const raw=team?.statistics?.find(s=>s.name===key)?.displayValue;
+    return raw==null||String(raw).trim()===''?NaN:Number(String(raw).replace('%','').replace(',','.'));
+  };
+  return sportsStats.flatMap(([key,label])=>{
+    const home=number(h,key),away=number(a,key);
+    return [home,away].every(v=>Number.isFinite(v)&&v>=0)?[{label,home,away,percent:key==='possessionPct'}]:[];
+  });
+}
+const teamDetailsCache=new Map();
+async function teamDetails(game){
+  settingsFrame('Detalhes da partida',()=>dlg.close());
+  dlg.classList.add('sport-screen');
+  const root=document.createElement('div');
+  root.className='sport-details-body';
+  dlg.append(root);
+  let summary=teamDetailsCache.get(game.id)?.data;
+  let mode='events';
+  function draw(message=''){
+    root.replaceChildren();
+    const title=tile(root,'<div class="sport-card-head"><strong>'+esc(game.league||'Partida')+'</strong><small>'+
+      esc(matchStamp(game))+'</small></div>','sport-featured');
+    title.append(teamFace(game,game.status==='LIVE'||game.status==='FT'));
+    if(teamScheduled(game))add(title,teamReminderState(game),async()=>{await toggleTeamReminder(game);draw()},'sport-quiet');
+    const stats=matchStats(summary,game);
+    if(stats.length)segmented(root,[['events','Eventos'],['stats','Estatísticas']],mode,value=>{mode=value;draw()});
+    if(mode==='stats'&&stats.length){
+      const box=tile(root,'<h2>Estatísticas</h2><div class="sport-stat-legend"><span>'+esc(game.home)+'</span><span>'+esc(game.away)+'</span></div>','sport-statistics');
+      for(const {label,home,away,percent} of stats){
+        const row=document.createElement('div');
+        row.className='sport-stat';
+        const suffix=percent?'%':'';
+        row.innerHTML='<div><strong>'+home+suffix+'</strong><small>'+label+'</small><strong>'+away+suffix+'</strong></div>';
+        const bar=document.createElement('div');bar.className='sport-stat-bar';
+        const h=document.createElement('span'),a=document.createElement('span');
+        h.style.flexGrow=home;a.style.flexGrow=away;
+        bar.append(h,a);row.append(bar);box.append(row);
+      }
+    }else{
+      sectionHeader(root,'Eventos da partida');
+      const events=tile(root,'','sport-events');
+      if(summary)matchTimeline(events,summary);
+      else events.textContent=message||'Consultando detalhes…';
+      if(message&&summary)tile(root,'<p>'+esc(message)+'</p>','sport-empty');
+    }
+  }
+  draw();
+  if(!/^espn-\d+$/.test(game.id)){draw('Identificador desta partida indisponível.');return}
+  const age=Date.now()-(teamDetailsCache.get(game.id)?.at||0);
+  if(summary&&age<(game.status==='LIVE'?60000:600000))return;
+  try{
+    const data=await teamRequest('all/summary?event='+encodeURIComponent(game.id.slice(5))+'&lang=pt&region=br');
+    if(!data?.header?.competitions?.length&&!Array.isArray(data?.keyEvents))throw Error('Resumo inválido');
+    teamDetailsCache.set(game.id,{at:Date.now(),data});
+    if(teamDetailsCache.size>20)teamDetailsCache.delete(teamDetailsCache.keys().next().value);
+    summary=data;
+    if(dlg.contains(root)&&dlg.open)draw();
+  }catch{
+    if(dlg.contains(root)&&dlg.open)draw('Detalhes indisponíveis nesta fonte.');
+  }
+}
 const reminderKinds=[
   ['simple','Lembrete simples','bell','#e9c18b','Lembrar de algo'],
   ['task','Tarefa','checklist','#9cccaa','Algo para concluir'],
@@ -2486,10 +2879,10 @@ function reminderCalendar(all){
   };
   const studyColor='#9dc4ed',sportsColor='#9cccaa';
   all.forEach(r=>mark(r.date,{record:r,color:r.source==='ava'?studyColor:reminderColor(r),origin:r.source==='ava'?'Estudos':'Lembretes'}));
-  if(!privateView&&localStorage.getItem('hikkiTeamAuto')==='1'){
+  if(!privateView){
     const seen=new Set();
     for(const game of teamCache().games||[]){
-      if(seen.has(game.id)||!Number.isFinite(Date.parse(game.date))||['OFF','TBD'].includes(game.status))continue;
+      if(seen.has(game.id)||!Number.isFinite(Date.parse(game.date))||['OFF','TBD'].includes(game.status)||!teamReminderEnabled(get(teamIdFor(game))||{}))continue;
       seen.add(game.id);
       mark(date(game.date),{game,color:sportsColor,origin:'Meu Time'});
     }
@@ -2560,7 +2953,7 @@ function reminderCalendar(all){
 }
 function reminderView(){
   main.replaceChildren();
-  if(teamExpanded&&!privateView){heading('Meu Time','Partidas e resultados do Palmeiras');teamPanel();return}
+  if(teamExpanded&&!privateView){teamPanel();return}
   const head=document.createElement('header');
   head.className='reminder-title';
   head.innerHTML='<h1>'+(privateView?'Lembretes privados':'Lembretes.')+'</h1>';
@@ -3946,7 +4339,7 @@ if(b.diaryFeelings!==undefined){
 await write([...items,...labels,...feelings]);
 if(b.homeLayout&&typeof b.homeLayout==='object'&&!Array.isArray(b.homeLayout))localStorage.setItem(homePreferenceKey,JSON.stringify(normalizeHome(b.homeLayout)));
 dlg.close();render();hikkiAlert('Backup restaurado com sucesso: '+items.length+' registro(s).')}
-async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')}function lock(){main.classList.remove('notes-space','diary-space');clearCalendarUrls();privateView=false;areaGranted=false;locked=true;main.dataset.tab='0';dlg.close();$('#nav').replaceChildren();main.innerHTML='<h1>Hikki Notes</h1><p>Digite seu PIN</p>';const i=document.createElement('input');i.type='password';main.append(i);add(main,'Desbloquear',async()=>{if(await hash(i.value)===localStorage.getItem('pin')){grantPinSession();locked=false;render();openNotificationMatch();openLinkedNote()}else hikkiAlert('PIN incorreto')},'primary')}
+async function hash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')}function lock(){main.classList.remove('notes-space','diary-space','sport-space');clearCalendarUrls();privateView=false;areaGranted=false;locked=true;main.dataset.tab='0';dlg.close();$('#nav').replaceChildren();main.innerHTML='<h1>Hikki Notes</h1><p>Digite seu PIN</p>';const i=document.createElement('input');i.type='password';main.append(i);add(main,'Desbloquear',async()=>{if(await hash(i.value)===localStorage.getItem('pin')){grantPinSession();locked=false;render();openNotificationMatch();openLinkedNote()}else hikkiAlert('PIN incorreto')},'primary')}
 setInterval(updateClock,1000);function notificationPayload(r){const linked=get(r.link);
 const linkedArea=({note:1,diary:2,subject:4,unit:4,topic:4,flash:4})[linked?.type];
 const visible=r.notificationPrivacy==='public'&&!r.privateReminder&&!areaNeedsPin(3)&&!areaNeedsPin(linkedArea)&&!pinAreas().includes('all');return [visible?(r.title||'Lembrete'):'Hikki Notes',{body:visible?(r.notificationMessage||r.body||'Você tem um lembrete pendente.'):'Você tem um lembrete pendente. Abra o aplicativo para visualizar.',tag:r.id,icon:'./icon-192.png',timestamp:Date.now(),...(linked?.type==='note'&&!r.privateReminder?{data:{noteReminder:r.id}}:{})}]}let checkingAlerts=false;
@@ -3958,7 +4351,7 @@ async function checkAlerts(){
     if(!reg)return;
     const now=Date.now();
     for(const r of rows){
-      if(r.type!=='reminder'||r.deleted||r.done||r.id.startsWith('football-')&&localStorage.getItem('hikkiTeamAuto')!=='1')continue;
+      if(r.type!=='reminder'||r.deleted||r.done||r.id.startsWith('football-')&&!teamReminderEnabled(r))continue;
       const due=reminderTimes(r).alert;
       const key=String(+due);
       if(!due||+due>now||r.alerted===key||!reminderLead(r)&&r.alerted===r.date+'T'+r.time)continue;
@@ -4154,7 +4547,6 @@ function syncNativeAlerts(){
     if(!plugin)return;
     const allowed=localStorage.getItem('reminderAlerts')&&(await plugin.checkPermissions()).display==='granted';
     const exact=(await plugin.checkExactNotificationSetting?.())?.exact_alarm||'unknown';
-    const auto=localStorage.getItem('hikkiTeamAuto')==='1';
     const now=Date.now();
     const pending=new Map((await plugin.getPending()).notifications.filter(n=>n.id>=100000&&n.id<2000000000).map(n=>[n.id,n]));
     const notifications=[];
@@ -4162,13 +4554,14 @@ function syncNativeAlerts(){
     if(allowed)for(const r of rows){
       if(r.type!=='reminder'||r.deleted||r.done||!r.date||!r.time)continue;
       const match=/^football-espn-(\d{1,24})$/.exec(r.id)?.[1];
-      if(match&&!auto)continue;
+      if(match&&!teamReminderEnabled(r))continue;
       const at=reminderTimes(r).alert;
       if(!at)continue;
       let id=100000+([...r.id].reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt(0))>>>0,0)%1999800000);
       while(used.has(id))id++;
       used.add(id);
-      const [title,opts]=notificationPayload(r);
+      let [title,opts]=notificationPayload(r);
+      if(match&&r.source==='sports'&&title!=='Hikki Notes'){opts={...opts,body:title};title='O Verdão entra em campo '+(reminderLead(r)?'em '+reminderLead(r)+' min':'agora');}
       const smallIcon=notificationIcon(r);
       const old=pending.get(id);
       const extra={recordId:r.id,at:+at,smallIcon,exact,...(match?{matchId:match}:{})};
@@ -4229,16 +4622,26 @@ function hikkiConfirm(message){return new Promise(resolve=>{const d=document.cre
 function topicCard(r){const c=card('');c.classList.add('study-topic');const top=document.createElement('div');top.className='study-topic-top';c.append(top);const open=button(title(r),()=>edit('topic',r),'study-topic-title');top.append(open);const menu=document.createElement('details');menu.className='study-topic-menu';const summary=document.createElement('summary');summary.textContent='⋯';summary.setAttribute('aria-label','Opções do conteúdo');menu.append(summary);top.append(menu);const actions=document.createElement('div');actions.className='study-topic-actions';menu.append(actions);add(actions,r.done?'Marcar não estudado':'Marcar estudado',async()=>{await save({...get(r.id),done:!r.done,studyStatus:r.done?'new':'learned'});render()});add(actions,'Criar lembrete',()=>edit('reminder',{link:r.id,date:today(),title:title(r)}));add(actions,'Criar flashcard',()=>edit('flash',{parent:r.id}));add(actions,'Mover para lixeira',async()=>{if(await hikkiConfirm('Mover este conteúdo para a lixeira?')){await save({...get(r.id),deleted:true});render()}},'danger');const flashes=active('flash').filter(x=>x.parent===r.id);const meta=document.createElement('small');meta.dataset.studyStatus=r.studyStatus||(r.done?'learned':'new');meta.textContent=(({new:'Não iniciado',studying:'Estudando',review:'Precisa de revisão',learned:'Aprendido'})[r.studyStatus]||(r.done?'Aprendido':'Não iniciado'))+' · '+flashes.length+' flashcard(s)';c.append(meta);if(flashes.length){const group=document.createElement('details');group.className='study-flash-group';const label=document.createElement('summary');label.textContent='Flashcards';group.append(label);flashes.forEach(x=>add(group,title(x),()=>edit('flash',x)));c.append(group)}}
 function unitTrash(id){resetDialog();const h=document.createElement('h2');h.textContent='Lixeira da unidade';dlg.append(h);const items=rows.filter(r=>r.type==='topic'&&r.parent===id&&r.deleted&&recordVisible(r));if(!items.length){const p=document.createElement('p');p.textContent='Nenhum conteúdo na lixeira.';dlg.append(p)}for(const r of items)add(dlg,'Restaurar: '+title(r),async()=>{await save({...get(r.id),deleted:false});unitTrash(id);render()});add(dlg,'Fechar',()=>dlg.close());if(!dlg.open)dlg.showModal()}
 
-function teamAutoTick(){if(document.hidden||locked||teamBusy||dlg.open||!document.querySelector('.team-panel')&&tab===3)return;const cache=teamCache(),now=Date.now();const live=tab===3&&teamExpanded&&(cache.games||[]).some(g=>g.status==='LIVE'||g.status==='NS'&&now>=Date.parse(g.date)-60000&&now<Date.parse(g.date)+3*3600000);const interval=live?60000:86400000;if(now-Math.max(cache.at||0,teamAttempt)<interval)return;teamSync(true).catch(e=>console.warn('Meu Time:',e.message))}setInterval(teamAutoTick,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){teamAutoTick();openNotificationMatch();syncNativeAlerts().catch(console.warn)}});
+function teamAutoTick(){
+  if(document.hidden||locked||teamBusy||dlg.open||!teamExpanded||tab!==3)return;
+  const cache=teamCache(),now=Date.now(),games=cache.games||[];
+  if(games.some(g=>g.status==='LIVE'&&!liveFresh(g))&&main.querySelector('.sport-card-head strong')?.textContent.includes('AO VIVO'))render();
+  if(localStorage.getItem('hikkiTeamAutoSync')==='0')return;
+  const live=games.some(g=>g.status==='LIVE'||g.status==='NS'&&now>=Date.parse(g.date)-60000&&now<Date.parse(g.date)+5*3600000);
+  const interval=teamFailures?Math.min(900000,60000*2**Math.min(teamFailures,4)):live?60000:3600000;
+  if(now-Math.max(cache.at||0,teamAttempt)<interval)return;
+  teamSync(true);
+}
+setInterval(teamAutoTick,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){teamAutoTick();openNotificationMatch();syncNativeAlerts().catch(console.warn)}});
 
-function sportsSimulator(){
- if(!localStorage.getItem('hikkiDev'))return;
- resetDialog();let h=0,a=0,state='pre';const heading=document.createElement('h2');heading.textContent='Simulação esportiva';dlg.append(heading);
+function sportsSimulator(fromSports=false){
+ if(!fromSports&&!localStorage.getItem('hikkiDev'))return;
+ resetDialog();if(fromSports)dlg.classList.add('sport-simulation');let h=0,a=0,state='pre';const heading=document.createElement('h2');heading.textContent='Simulação esportiva';dlg.append(heading);
  const info=document.createElement('p');info.textContent='TESTE LOCAL — não altera partidas, lembretes ou dados reais. Não utiliza Firebase.';dlg.append(info);
  const score=document.createElement('h2');score.className='card';dlg.append(score);
  const status=document.createElement('p');status.setAttribute('role','status');dlg.append(status);
  const controls=[];function refresh(){score.textContent='Palmeiras '+h+' × '+a+' Adversário · '+({pre:'Não iniciado',in:'Ao vivo',interval:'Intervalo',second:'Segundo tempo',post:'Encerrado'}[state]);for(const [b,valid] of controls)b.disabled=!valid()}
- async function notify(title){refresh();const body='Palmeiras '+h+' × '+a+' Adversário';const p=nativeAlerts();if(p){if(!await nativePermission())throw Error('Permissão negada');await p.schedule({notifications:[{id:97,smallIcon:'ic_stat_sports',title:'[TESTE] '+title,body,schedule:{at:new Date(Date.now()+15000),allowWhileIdle:true}}]});status.textContent='Aviso local agendado para 15 segundos. Você pode minimizar o app.'}else{const reg=await navigator.serviceWorker?.getRegistration();if(!reg||!('Notification' in window)||await Notification.requestPermission()!=='granted')throw Error('Notificações indisponíveis');await reg.showNotification('[TESTE] '+title,{body,tag:'sports-simulation'});status.textContent='Aviso local solicitado.'}}
+ async function notify(title){refresh();if(fromSports){status.textContent='[TESTE] '+title;return}const body='Palmeiras '+h+' × '+a+' Adversário';const p=nativeAlerts();if(p){if(!await nativePermission())throw Error('Permissão negada');await p.schedule({notifications:[{id:97,smallIcon:'ic_stat_sports',title:'[TESTE] '+title,body,schedule:{at:new Date(Date.now()+15000),allowWhileIdle:true}}]});status.textContent='Aviso local agendado para 15 segundos. Você pode minimizar o app.'}else{const reg=await navigator.serviceWorker?.getRegistration();if(!reg||!('Notification' in window)||await Notification.requestPermission()!=='granted')throw Error('Notificações indisponíveis');await reg.showNotification('[TESTE] '+title,{body,tag:'sports-simulation'});status.textContent='Aviso local solicitado.'}}
  function control(label,valid,fn){const b=button(label,async()=>{if(!valid())return;await fn()});controls.push([b,valid]);dlg.append(b)}
  control('Iniciar partida',()=>state==='pre',async()=>{state='in';await notify('Começou a partida')});
  control('Gol do Palmeiras',()=>['in','second'].includes(state),async()=>{h++;await notify('GOOOOL DO VERDÃO!')});
@@ -4248,9 +4651,10 @@ function sportsSimulator(){
  control('Anular gol do Palmeiras',()=>['in','second'].includes(state)&&h>0,async()=>{h--;await notify('Placar corrigido')});
  control('Anular gol do adversário',()=>['in','second'].includes(state)&&a>0,async()=>{a--;await notify('Placar corrigido')});
  control('Encerrar partida',()=>['in','second'].includes(state),async()=>{state='post';await notify('Fim de jogo — '+(h>a?'vitória do Verdão!':h<a?'derrota do Verdão':'empate'))});
- add(dlg,'Reiniciar simulação',async()=>{if(nativeAlerts())await nativeAlerts().cancel({notifications:[{id:97}]});h=a=0;state='pre';status.textContent='';refresh()});
+ if(fromSports)add(dlg,'Voltar ao diagnóstico',teamDiagnostic);
+ add(dlg,'Reiniciar simulação',async()=>{if(!fromSports&&nativeAlerts())await nativeAlerts().cancel({notifications:[{id:97}]});h=a=0;state='pre';status.textContent='';refresh()});
  const sports=window.Capacitor?.Plugins?.HikkiSports;
- if(sports?.setRemoteTest){
+ if(!fromSports&&sports?.setRemoteTest){
    const target=document.createElement('p');
    target.role='status';
    add(dlg,'Ativar teste remoto autenticado',async()=>{

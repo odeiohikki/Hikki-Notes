@@ -10,12 +10,20 @@ function period(game){
 }
 
 function change(old,game){
-  if(!old||OFF.test(game.status)||OFF.test(old.status)||old.completed)return null;
+  if(!old||old.completed)return null;
+  if(old.state==='pre'&&!OFF.test(old.status)&&OFF.test(game.status)){
+    return ['Partida adiada ou cancelada',game.home+' × '+game.away,'schedule'];
+  }
+  if(old.state==='pre'&&game.state==='pre'&&old.date&&game.date&&old.date!==game.date&&!OFF.test(game.status)){
+    return ['Horário da partida alterado',game.home+' × '+game.away+' · '+new Date(game.date).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),'schedule'];
+  }
+  if(OFF.test(game.status)||OFF.test(old.status))return null;
   if(old.date&&game.date&&old.date!==game.date&&old.state==='pre'&&game.state==='in')return null;
   const scores=[game.h,game.a].every(Number.isFinite);
   const score=scores?game.home+' '+game.h+' × '+game.a+' '+game.away:game.home+' × '+game.away;
   if(game.completed&&scores){
-    const difference=(game.h-game.a)*(game.teamHome?1:-1);
+    const finalDifference=(game.h-game.a)||(game.winner==='home'?1:game.winner==='away'?-1:0);
+    const difference=finalDifference*(game.teamHome?1:-1);
     return [difference>0?'Fim de jogo — vitória do Verdão!':difference===0?'Fim de jogo — empate':'Fim de jogo — derrota do Verdão',score,'end'];
   }
   if(game.state!=='in')return null;
@@ -50,7 +58,7 @@ function parse(events,id){
     };
     return [{
       id:String(e.id),date:e.date,home:h.team.displayName||h.team.name,away:a.team.displayName||a.team.name,
-      h:score(h),a:score(a),teamHome:String(h.team.id)===String(id),period:status.period??null,
+      h:score(h),a:score(a),winner:h.winner===true?'home':a.winner===true?'away':null,teamHome:String(h.team.id)===String(id),period:status.period??null,
       state:t.state,completed:t.completed===true,status:t.name||'',clock:gameMinutes(status)
     }];
   });
@@ -71,8 +79,13 @@ function shouldObserve(old,game){
   return true;
 }
 
-function payload(game,event,message){
+function payload(game,event,message,dataOnly=false){
   const [title,body,kind]=message;
+  if(dataOnly)return {message:{
+    topic:'hikki-palmeiras-'+kind,
+    data:{matchId:game.id,kind,eventId:event,title,body},
+    android:{priority:'high',ttl:'300s'}
+  }};
   return {message:{
     topic:'hikki-palmeiras-'+kind,
     data:{matchId:game.id,kind,eventId:event},
@@ -88,6 +101,13 @@ async function token(env){const a=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);if(a.
 async function run(env,now=Date.now()){
   const kv=env.SPORTS_STATE;
   let plan=await kv.get('plan','json');
+  let access;
+  let detected=null,sent=null;
+  const publish=async(game,event,message)=>{
+    access??=await token(env);
+    await json(FCM,{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},
+      body:JSON.stringify(payload(game,event,message,env.SPORTS_DATA_ONLY==='1'))});
+  };
   if(!plan||now-plan.at>3600000){
     let id=plan?.id;
     if(!id){
@@ -111,6 +131,24 @@ async function run(env,now=Date.now()){
         const previous=combined.get(game.id);
         if(!game.completed||!previous||previous.completed)combined.set(game.id,game);
       }
+      // Detect schedule changes between confirmed fixtures during the hourly refresh as well.
+      for(const old of plan?.games||[]){
+        const game=combined.get(old.id);
+        if(!game||old.state!=='pre'||game.completed||game.state==='in'||Date.parse(old.date)+5*3600000<=now)continue;
+        const message=change(old,game);
+        if(message?.[2]!=='schedule')continue;
+        const event=old.id+'-schedule-'+Date.parse(old.date)+'-'+Date.parse(game.date)+(OFF.test(game.status)?'-off':'');
+        const key='sent:'+event;
+        if(await kv.get(key))continue;
+        detected={matchId:old.id,kind:'schedule',at:now};
+        try{
+          await publish(game,event,message);
+          sent={...detected,eventId:event};
+          await kv.put(key,'1',{expirationTtl:604800});
+        }catch(error){
+          return {active:0,detected,sent,error:error.message};
+        }
+      }
       const next={id,at:now,games:[...combined.values()]};
       await kv.put('plan',JSON.stringify(next));
       plan=next;
@@ -118,7 +156,7 @@ async function run(env,now=Date.now()){
   }
 
   const active=new Map(plan.games.filter(g=>!g.completed&&now>=Date.parse(g.date)-600000&&now<Date.parse(g.date)+5*3600000).map(g=>[g.id,g]));
-  if(!active.size)return {active:0};
+  if(!active.size)return {active:0,detected,sent};
   const ids=new Set(active.keys());
   const base=BASE+'all/teams/'+encodeURIComponent(plan.id)+'/schedule?lang=pt&region=br';
   let games=[];
@@ -141,8 +179,6 @@ async function run(env,now=Date.now()){
     }catch{ /* A failed fallback leaves the previous observation intact. */ }
   }));
 
-  let access;
-  let detected=null,sent=null;
   for(const [id,fixture] of active){
     const game=resolved.get(id);
     const key='match:'+id;
@@ -159,12 +195,18 @@ async function run(env,now=Date.now()){
     const sequence=old?.sequence||0;
     game.sequence=sequence;
     if(message){
-      const identifier=id+'-'+(sequence+1)+'-'+message[2];
+      const schedule=message[2]==='schedule';
+      const identifier=schedule?
+        id+'-schedule-'+Date.parse(old.date)+'-'+Date.parse(game.date)+(OFF.test(game.status)?'-off':''):
+        id+'-'+(sequence+1)+'-'+message[2];
+      const dedupKey='sent:'+identifier;
       detected={matchId:id,kind:message[2],at:now};
       try{
-        access??=await token(env);
-        await json(FCM,{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(payload(game,identifier,message))});
-        sent={...detected,eventId:identifier};
+        if(!schedule||!await kv.get(dedupKey)){
+          await publish(game,identifier,message);
+          sent={...detected,eventId:identifier};
+          if(schedule)await kv.put(dedupKey,'1',{expirationTtl:604800});
+        }
       }catch(error){
         return {active:active.size,observed:resolved.size,detected,sent,error:error.message};
       }

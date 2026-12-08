@@ -227,7 +227,7 @@ test('notification opens the matching game after unlocking protected Reminders',
     await page.locator('#main').getByRole('button',{name:'Desbloquear'}).click();
     await page.getByPlaceholder('Digite seu PIN').fill('1234');
     await page.locator('dialog[open]').getByRole('button',{name:'Desbloquear'}).click();
-    await page.locator('[data-match="espn-7"] details[open]').waitFor();
+    await page.locator('#dialog').getByRole('heading',{name:'Detalhes da partida'}).waitFor();
     assert.equal(await page.evaluate(()=>pendingMatch),null);
   });
 });
@@ -966,4 +966,52 @@ test('Home preferences are included in a version 1 backup and restore without re
     assert.deepEqual(result.prefs.quick,['flash','note']);
     assert.equal(result.title,'Registro preservado');
   },{seed:[{id:'stable',type:'note',title:'Registro preservado'}]});
+});
+
+test('Sports reminders retain one stable record through individual exceptions, reschedule and cancellation',async()=>{
+  await openApp(async page=>{
+    const result=await page.evaluate(async()=>{
+      const game={id:'espn-52',status:'NS',date:'2097-03-04T19:00:00',home:'Palmeiras',away:'Clube visitante',league:'Teste'};
+      localStorage.setItem('hikkiTeamAuto','0');
+      localStorage.setItem('hikkiTeamLead','30');
+      await refreshTeamReminders([game]);
+      const initial=get('football-espn-52');
+      await toggleTeamReminder(game);
+      const active=get('football-espn-52');
+      await refreshTeamReminders([{...game,date:'2097-03-04T20:00:00'}]);
+      const moved=get('football-espn-52');
+      await refreshTeamReminders([{...game,status:'OFF'}]);
+      const cancelled=get('football-espn-52');
+      localStorage.setItem('hikkiTeamAuto','1');
+      await refreshTeamReminders([game]);
+      await toggleTeamReminder(game);
+      await refreshTeamReminders([game]);
+      const off=get('football-espn-52');
+      return {initial,override:active.teamOverride,time:active.time,notice:reminderTimes(active).alert.toTimeString().slice(0,5),
+        moved:moved.time,suspended:cancelled.teamSuspended,off:off.teamOverride,offDone:off.done,
+        count:rows.filter(row=>row.id==='football-espn-52').length};
+    });
+    assert.deepEqual(result,{initial:undefined,override:'on',time:'19:00',notice:'18:30',moved:'20:00',suspended:true,off:'off',offDone:true,count:1});
+  });
+});
+
+test('Sports details show only ESPN metrics with both teams, including confirmed zeros',async()=>{
+  await openApp(async page=>{
+    await page.evaluate(()=>{
+      const g={id:'espn-22',status:'FT',date:new Date().toISOString(),home:'Palmeiras',away:'Clube visitante',
+        league:'Teste',homeId:'1',awayId:'2',goals:{home:1,away:0}};
+      const data={keyEvents:[{clock:{displayValue:"46'"},period:{number:1},text:'Gol confirmado',scoringPlay:true,
+        homeScore:1,awayScore:0}],boxscore:{teams:[
+        {team:{id:'1'},statistics:[{name:'redCards',displayValue:'0'},{name:'totalShots',displayValue:'6'}]},
+        {team:{id:'2'},statistics:[{name:'redCards',displayValue:'0'}]}
+      ]}};
+      teamDetailsCache.set(g.id,{at:Date.now(),data});
+      teamDetails(g);
+    });
+    await page.getByText('Primeiro tempo',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Estatísticas',exact:true}).click();
+    await page.getByText('Cartões vermelhos').waitFor();
+    assert.equal(await page.getByText('Finalizações',{exact:true}).count(),0);
+    assert.equal(await page.locator('.sport-stat strong').count(),2);
+  });
 });

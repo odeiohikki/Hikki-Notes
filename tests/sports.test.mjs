@@ -39,7 +39,8 @@ test('fresh transitions, corrections, intervals and final result',()=>{
     [goal,interval,'interval'],[interval,second,'second'],[second,final,'end'],
     [live,{...live,completed:true,status:'STATUS_CANCELED'},null],
     [live,live,null],[live,{...live,h:null},null],[live,{...live,h:3},null],
-    [pre,{...live,h:null,a:null},'start']
+    [pre,{...live,h:null,a:null},'start'],
+    [{...pre,date:'2026-12-06'},{...pre,date:'2026-12-07'},'schedule']
   ];
   for(const [a,b,expected] of cases)assert.equal(change(a,b)?.[2]??null,expected);
   assert.match(change(second,final)[0],/vitória/);
@@ -61,6 +62,11 @@ test('FCM display payload and existing Android resources',()=>{
     assert.match(read('../native/notification-icons/ic_stat_'+icon+'.xml'),/android:fillColor="#FFFFFFFF"/);
   }
   assert.equal(message.android.notification.icon,'ic_stat_sports');
+  const dataOnly=payload(goal,'7-1-goals',change(live,goal),true).message;
+  assert.equal(dataOnly.notification,undefined);
+  assert.equal(dataOnly.data.eventId,message.data.eventId);
+  assert.equal(dataOnly.data.title,message.notification.title);
+  assert.equal(dataOnly.android.priority,'high');
 });
 
 test('cron seeds from fixture, tolerates missing results, retries and suppresses stale replay',async()=>{
@@ -122,4 +128,27 @@ test('scheduled Worker discovers an ESPN match omitted by the fixture feed',asyn
   assert.deepEqual(requests.map(request=>request.validate_only),[true]);
   const health=await mock.worker.fetch(new Request('https://example.test/health'),{SPORTS_STATE:kv});
   assert.equal((await health.json()).firebase,true);
+});
+
+test('hourly fixture refresh reports a confirmed reschedule once outside the live window',async()=>{
+  const now=Date.parse('2026-12-06T12:00:00Z');
+  const before=fixture('2026-12-10T18:00:00Z');
+  const after=fixture('2026-12-11T19:00:00Z');
+  const state=new Map([['plan',{id:'1',at:now-7200000,games:parse([before],1)}]]);
+  const kv={get:async key=>state.get(key),put:async(key,value)=>state.set(key,JSON.parse(value))};
+  const sends=[];
+  const mock=worker(async(url,options)=>{
+    if(url.includes('fcm.googleapis')){
+      sends.push(JSON.parse(options.body).message);
+      return Response.json({});
+    }
+    return Response.json({events:[after]});
+  });
+  const first=await mock.run({SPORTS_STATE:kv,SPORTS_DATA_ONLY:'1'},now);
+  assert.equal(first.sent.kind,'schedule');
+  assert.equal(first.active,0);
+  await mock.run({SPORTS_STATE:kv,SPORTS_DATA_ONLY:'1'},now+7200000);
+  assert.equal(sends.length,1);
+  assert.equal(sends[0].topic,'hikki-palmeiras-schedule');
+  assert.equal(sends[0].data.matchId,'7');
 });

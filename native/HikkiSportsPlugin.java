@@ -11,7 +11,7 @@ import com.google.firebase.messaging.FirebaseMessaging;
 @CapacitorPlugin(name="HikkiSports", permissions={@Permission(alias="notifications",strings={Manifest.permission.POST_NOTIFICATIONS})})
 public class HikkiSportsPlugin extends Plugin {
   private static final String TOPIC="hikki-palmeiras-";
-  private static final String[] KINDS={"start","goals","opponent","correction","interval","second","end"};
+  private static final String[] KINDS={"start","goals","opponent","correction","interval","second","end","schedule"};
 
   static boolean enabled(SharedPreferences prefs,String kind) {
     boolean legacy=("opponent".equals(kind)||"correction".equals(kind))&&prefs.getBoolean("goals",false);
@@ -74,7 +74,9 @@ public class HikkiSportsPlugin extends Plugin {
   }
   @PluginMethod public void status(PluginCall call){
     JSObject result=new JSObject();
-    for(String k:KINDS)result.put(k,enabled(prefs(),k));
+    boolean configured=false;
+    for(String k:KINDS){result.put(k,enabled(prefs(),k));configured|=prefs().contains(k);}
+    result.put("configured",configured);
     result.put("lastReceivedAt",prefs().getLong("lastReceivedAt",0));
     result.put("tokenAt",prefs().getLong("tokenAt",0));
     if(Build.VERSION.SDK_INT>=26){
