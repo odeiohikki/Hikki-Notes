@@ -1,0 +1,126 @@
+name: Hikki Notes RC7 APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack RC7 source archive
+        run: |
+          test -f Hikki-Notes-Minha-Fe-RC7.zip
+          mkdir -p "$RUNNER_TEMP/hikki-rc7"
+          unzip -q Hikki-Notes-Minha-Fe-RC7.zip -d "$RUNNER_TEMP/hikki-rc7"
+          root=$(find "$RUNNER_TEMP/hikki-rc7" -mindepth 1 -maxdepth 1 -type d | head -1)
+          test -n "$root"
+          cp -a "$root/." .
+          test -s bible-bpm.json
+          grep -q '"versionCode": 69\|"versionCode":69' native/android/app/build.gradle 2>/dev/null || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android project
+        working-directory: native
+        env:
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+        run: |
+          npm ci
+          python -m pip install Pillow
+          mkdir -p www
+          cp ../index.html ../app.js ../style.css ../zip.js ../manifest.json ../sw.js ../icon-192.png ../icon-512.png ../sports-config.json ../bible-bpm.json www/
+          npx cap add android
+          npx cap sync android
+          if [ -n "$FIREBASE_ANDROID_CONFIG" ]; then
+            printf '%s' "$FIREBASE_ANDROID_CONFIG" > android/app/google-services.json
+            python -c 'import json; d=json.load(open("android/app/google-services.json")); assert d["project_info"]["project_id"]=="hikki-notes"; assert any(c["client_info"]["android_client_info"]["package_name"]=="studio.hikki.notes" for c in d["client"])'
+          else
+            echo "::error::Configure FIREBASE_ANDROID_CONFIG with google-services.json"
+            exit 1
+          fi
+          cat >> android/app/build.gradle <<'GRADLE'
+          dependencies {
+            implementation platform('com.google.firebase:firebase-bom:33.16.0')
+            implementation 'com.google.firebase:firebase-messaging'
+          }
+          GRADLE
+          node --check www/app.js
+          node --check www/sw.js
+          python prepare_android.py
+      - name: Configure permanent signing
+        env:
+          HIKKI_KEYSTORE_BASE64: ${{ secrets.HIKKI_KEYSTORE_BASE64 }}
+          HIKKI_KEYSTORE_PASSWORD: ${{ secrets.HIKKI_KEYSTORE_PASSWORD }}
+          HIKKI_KEY_ALIAS: ${{ secrets.HIKKI_KEY_ALIAS }}
+          HIKKI_KEY_PASSWORD: ${{ secrets.HIKKI_KEY_PASSWORD }}
+        working-directory: native/android
+        run: |
+          if [ -z "$HIKKI_KEYSTORE_BASE64" ]; then
+            echo "::error::Permanent signing not configured."
+            exit 1
+          fi
+          test -n "$HIKKI_KEYSTORE_PASSWORD"
+          test -n "$HIKKI_KEY_ALIAS"
+          test -n "$HIKKI_KEY_PASSWORD"
+          mkdir -p "$HOME/.android"
+          printf '%s' "$HIKKI_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/hikki-release.jks"
+          chmod 600 "$HOME/.android/hikki-release.jks"
+          keytool -list -keystore "$HOME/.android/hikki-release.jks" -storepass:env HIKKI_KEYSTORE_PASSWORD -alias "$HIKKI_KEY_ALIAS" > /dev/null
+          cat >> app/build.gradle <<'GRADLE'
+          android {
+            signingConfigs {
+              hikki {
+                storeFile file(System.getProperty("user.home") + "/.android/hikki-release.jks")
+                storePassword System.getenv("HIKKI_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("HIKKI_KEY_ALIAS")
+                keyPassword System.getenv("HIKKI_KEY_PASSWORD")
+              }
+            }
+            buildTypes {
+              debug {
+                signingConfig signingConfigs.hikki
+                debuggable false
+              }
+            }
+          }
+          GRADLE
+      - name: Lint and build signed APK
+        env:
+          HIKKI_KEYSTORE_PASSWORD: ${{ secrets.HIKKI_KEYSTORE_PASSWORD }}
+          HIKKI_KEY_ALIAS: ${{ secrets.HIKKI_KEY_ALIAS }}
+          HIKKI_KEY_PASSWORD: ${{ secrets.HIKKI_KEY_PASSWORD }}
+        working-directory: native/android
+        run: bash gradlew lintDebug assembleDebug
+      - name: Verify package, certificate, version and offline Bible
+        run: |
+          tools_dir=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          apk=native/android/app/build/outputs/apk/debug/app-debug.apk
+          expected_cert=6332944b395b6489d23f99d6b2c18a8b664994ab88c2c733be84274ae60c793a
+          package=$("$tools_dir/aapt" dump badging "$apk" | awk '/^package:/ { print }')
+          printf '%s\n' "$package"
+          [[ "$package" == "package: name='studio.hikki.notes' versionCode='69' "* ]]
+          if "$tools_dir/aapt" dump badging "$apk" | grep '^application-debuggable'; then
+            echo "::error::Candidate has debugging enabled."
+            exit 1
+          fi
+          for asset in app.js style.css sw.js index.html bible-bpm.json; do
+            unzip -p "$apk" "assets/public/$asset" | cmp - "native/www/$asset"
+          done
+          certificate=$("$tools_dir/apksigner" verify --print-certs "$apk")
+          printf '%s\n' "$certificate"
+          actual_cert=$(sed -nE 's/^.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' <<< "$certificate" | sort -u)
+          test "$actual_cert" = "$expected_cert"
+          sha256sum "$apk" | tee "$apk.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hikki-Notes-2.0.0-rc.7-APK
+          path: |
+            native/android/app/build/outputs/apk/debug/app-debug.apk
+            native/android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
