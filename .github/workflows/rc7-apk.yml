@@ -1,6 +1,9 @@
 name: Hikki Notes RC7 APK
 on:
-  workflow_dispatch:
+  push:
+    branches: [codex/minha-fe-rc7-artifact]
+    paths:
+      - 'Hikki-Notes-Minha-Fe-RC7.zip'
 permissions:
   contents: read
 jobs:
