@@ -112,7 +112,7 @@ jobs:
           expected_cert=6332944b395b6489d23f99d6b2c18a8b664994ab88c2c733be84274ae60c793a
           package=$("$tools_dir/aapt" dump badging "$apk" | awk '/^package:/ { print }')
           printf '%s\n' "$package"
-          [[ "$package" == "package: name='studio.hikki.notes' versionCode='70' "* ]]
+          [[ "$package" == "package: name='studio.hikki.notes' versionCode='71' "* ]]
           if "$tools_dir/aapt" dump badging "$apk" | grep '^application-debuggable'; then
             echo "::error::Candidate has debugging enabled."
             exit 1
