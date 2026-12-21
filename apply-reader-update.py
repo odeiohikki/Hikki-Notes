@@ -4,6 +4,26 @@ import re
 root=Path(".")
 app_path=root/"app.js"; css_path=root/"style.css"; prep_path=root/"native"/"prepare_android.py"
 app=app_path.read_text(); css=css_path.read_text(); prep=prep_path.read_text()
+old_resize = """  function resizeBody(){
+    if(!body.isConnected)return;
+    body.style.height='auto';
+    body.style.height=Math.max(112,body.scrollHeight+2)+'px';
+  }"""
+new_resize = """  let lastBodyLength=body.value.length;
+  function resizeBody(){
+    if(!body.isConnected)return;
+    const current=Math.max(112,body.offsetHeight||112);
+    const needed=Math.max(112,body.scrollHeight+2);
+    if(needed>current+1){
+      body.style.height=needed+'px';
+    }else if(body.value.length<lastBodyLength){
+      body.style.height='auto';
+      body.style.height=Math.max(112,body.scrollHeight+2)+'px';
+    }
+    lastBodyLength=body.value.length;
+  }"""
+if old_resize not in app: raise SystemExit("note editor resizeBody anchor missing")
+app=app.replace(old_resize,new_resize,1)
 app=app.replace("function resetDialog(){dlg.classList.remove(","function resetDialog(){if(typeof faithSelectionHandler==='function'){document.removeEventListener('selectionchange',faithSelectionHandler);faithSelectionHandler=null}dlg.classList.remove(",1)
 start=app.find("async function faithChapter(book,chapter,focusVerse=null){")
 end=app.find("\nfunction faithEditNote(",start)
@@ -68,7 +88,7 @@ async function faithChapter(book,chapter,focusVerse=null){
 app=app[:start]+reader+app[end:]
 app=app.replace("function faithEditNote(book,chapter,verse){","function faithEditNote(book,chapter,verse,selectedText=''){",1)
 app=app.replace("field.value=prior?.body||'';dlg.append(field);","field.value=prior?.body||(selectedText?'Trecho selecionado: “'+selectedText+'”\\n\\n':'');dlg.append(field);",1)
-app,n=re.subn(r"APP_VERSION='2\.0\.0-rc\.7';","APP_VERSION='2.0.0-rc.8';",app,count=1)
+app,n=re.subn(r"APP_VERSION='2\.0\.0-rc\.7';","APP_VERSION='2.0.0-rc.9';",app,count=1)
 if n!=1: raise SystemExit("APP_VERSION RC7 marker missing")
 app_path.write_text(app)
 css+=r'''
@@ -106,23 +126,29 @@ dialog.faith-reader[data-faith-theme="sepia"] .faith-reader-tool{background:#f8f
 @media(max-width:420px){dialog.faith-reader{padding:16px 10px 28px}dialog.faith-reader .faith-reader-page{padding:17px 15px;border-radius:6px}dialog.faith-reader .faith-reader-content{line-height:2}}
 '''
 css_path.write_text(css)
-prep,n1=re.subn(r"versionCode 69","versionCode 70",prep,count=1)
-prep,n2=re.subn(r'versionName "2\.0\.0-rc\.7"','versionName "2.0.0-rc.8"',prep,count=1)
+prep,n1=re.subn(r"versionCode 69","versionCode 71",prep,count=1)
+prep,n2=re.subn(r'versionName "2\.0\.0-rc\.7"','versionName "2.0.0-rc.9"',prep,count=1)
 if n1!=1 or n2!=1: raise SystemExit("Android version markers missing")
 prep_path.write_text(prep)
-sw_path=root/"sw.js"; sw=sw_path.read_text(); sw,n=re.subn(r"hikki-1\.0\.78","hikki-1.0.79",sw,count=1)
+sw_path=root/"sw.js"; sw=sw_path.read_text(); sw,n=re.subn(r"hikki-1\.0\.78","hikki-1.0.80",sw,count=1)
 if n!=1: raise SystemExit("PWA cache version missing")
 sw_path.write_text(sw)
-report = """# Hikki Notes 2.0.0-rc.8 — leitor bíblico em formato de livro
+report = """# Hikki Notes 2.0.0-rc.9 — leitor bíblico e estabilidade do editor
 
 - Leitor reorganizado como página de leitura contínua, sem cartões por versículo.
 - Seleção nativa do Android/WebView, com barra contextual para grifar, copiar, anotar e favoritar.
 - Grifos persistidos em 'faithMark' e restaurados ao reabrir o capítulo.
 - Navegação entre capítulos por botões e gesto horizontal.
 - Mantidos BPM offline, cânones 66/73, notas, favoritos, lembretes, dados existentes e identidade aprovada.
-- APP_VERSION 2.0.0-rc.8; Android versionCode 70; cache PWA hikki-1.0.79.
+- Correção do salto de rolagem do editor de anotações no Android: crescimento progressivo do textarea e desativação do scroll anchoring na área do editor.\n- APP_VERSION 2.0.0-rc.9; Android versionCode 71; cache PWA hikki-1.0.80.
 - Branch de homologação; sem alteração da versão principal ou publicação de release.
 """
+css+=r'''
+/* Correção Android RC9 — impedir scroll anchoring ao expandir o editor de anotações. */
+dialog.notes-editor,dialog.notes-editor .notes-editor-page,dialog.notes-editor .notes-editor-content,dialog.notes-editor .notes-writing{overflow-anchor:none}
+dialog.notes-editor .notes-writing{overflow-x:hidden;overflow-y:hidden;resize:none;scroll-margin-block:12px}
+dialog.notes-editor .notes-editor-page{scroll-padding-block:12px}
+'''
 (root/"docs"/"RELATORIO-MINHA-FE-RC8.md").write_text(report)
 test_path=root/"tests"/"faith.test.mjs"; test=test_path.read_text()
 anchor="assert.ok(!source.includes('Texto bíblico em preparação'),'Placeholder de Bíblia não deve permanecer');"
@@ -133,6 +159,9 @@ assert.ok(source.includes("kind:'highlight',color:'gold',selectedText:c.text"),'
 assert.ok(source.includes('faith-inline-highlight'),'Grifos restaurados');
 assert.ok(source.includes("document.addEventListener('selectionchange',faithSelectionHandler)"),'Seleção nativa');
 assert.ok(source.includes('faithEditNote(book,chapter,c.verseNumber,c.text)'),'Anotação com trecho selecionado');
+assert.ok(source.includes('let lastBodyLength=body.value.length'),'Editor acompanha tamanho anterior do texto');
+assert.ok(source.includes('if(needed>current+1)'),'Editor cresce sem reiniciar altura a cada tecla');
+assert.ok(source.includes('overflow-anchor:none'),'Scroll anchoring desativado no editor');
 """
 if anchor not in test: raise SystemExit("faith test anchor missing")
 test_path.write_text(test.replace(anchor,anchor+extra,1))
