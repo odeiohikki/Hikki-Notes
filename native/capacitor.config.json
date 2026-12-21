@@ -1,5 +1,10 @@
 {
   "appId": "studio.hikki.notes",
   "appName": "Hikki Notes",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_general"
+    }
+  }
 }

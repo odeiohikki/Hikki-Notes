@@ -9,3 +9,6 @@
 8. Conferir backup, PIN e lembretes locais.
 ## Limitações
 ESPN não oficial, disponibilidade variável. KV tem consistência eventual; entrega exatamente uma vez não é garantida. Cron e FCM podem atrasar. Escudos remotos ainda exigem mapeamento verificado. Não guardar credenciais no GitHub público.
+
+## Compatibilidade de mensagens
+O Worker mantém o formato de notificação compatível com instalações antigas por padrão. Para homologar o caminho controlado pelo serviço Android, use `SPORTS_DATA_ONLY=1` somente em ambiente de teste ou depois de confirmar que todos os destinatários relevantes instalaram uma versão compatível. Ativar o modo no serviço de produção antes dessa verificação pode interromper avisos em versões antigas. Use a inscrição de teste temporária e um remetente já autenticado, sem publicar credenciais. O relatório deve indicar autorização, aceitação e recepção separadamente.
