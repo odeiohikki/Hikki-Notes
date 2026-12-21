@@ -90,6 +90,24 @@ app=app.replace("function faithEditNote(book,chapter,verse){","function faithEdi
 app=app.replace("field.value=prior?.body||'';dlg.append(field);","field.value=prior?.body||(selectedText?'Trecho selecionado: “'+selectedText+'”\\n\\n':'');dlg.append(field);",1)
 app,n=re.subn(r"APP_VERSION='2\.0\.0-rc\.7';","APP_VERSION='2.0.0-rc.9';",app,count=1)
 if n!=1: raise SystemExit("APP_VERSION RC7 marker missing")
+# Corrige o atalho da tela inicial: button() recebe callback, não o nome da função.
+old_faith_card = "const faithCard=button('','faithOpen','faith-home-card');"
+new_faith_card = "const faithCard=button('',()=>faithOpen(),'faith-home-card');"
+if old_faith_card not in app: raise SystemExit("home Minha Fé button anchor missing")
+app=app.replace(old_faith_card,new_faith_card,1)
+# O botão de retorno sempre retorna explicitamente à aba Início.
+old_back = "button('‹ Início',()=>{dlg.close();if(tab===5)go(0);else render()},'faith-back')"
+new_back = "button('‹ Início',()=>{dlg.close();go(0)},'faith-back')"
+if old_back not in app:
+    old_back = "button('‹ Início',()=>{dlg.close();render()},'faith-back')"
+    if old_back not in app: raise SystemExit("Minha Fé back button anchor missing")
+    app=app.replace(old_back,new_back,1)
+else:
+    app=app.replace(old_back,new_back,1)
+# A área de seleção de atalhos fica aberta por padrão.
+old_quick = "quick.open=showQuick;"
+if old_quick not in app: raise SystemExit("home quick details anchor missing")
+app=app.replace(old_quick,"quick.open=true;",1)
 app_path.write_text(app)
 css+=r'''
 /* Minha Fé RC8 — leitura em página, fluxo contínuo e seleção nativa. */
