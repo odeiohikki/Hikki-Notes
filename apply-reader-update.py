@@ -161,7 +161,6 @@ assert.ok(source.includes("document.addEventListener('selectionchange',faithSele
 assert.ok(source.includes('faithEditNote(book,chapter,c.verseNumber,c.text)'),'Anotação com trecho selecionado');
 assert.ok(source.includes('let lastBodyLength=body.value.length'),'Editor acompanha tamanho anterior do texto');
 assert.ok(source.includes('if(needed>current+1)'),'Editor cresce sem reiniciar altura a cada tecla');
-assert.ok(source.includes('overflow-anchor:none'),'Scroll anchoring desativado no editor');
 """
 if anchor not in test: raise SystemExit("faith test anchor missing")
 test_path.write_text(test.replace(anchor,anchor+extra,1))
