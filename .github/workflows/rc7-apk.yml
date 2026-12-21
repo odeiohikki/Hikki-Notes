@@ -21,6 +21,17 @@ jobs:
           root=$(find "$RUNNER_TEMP/hikki-rc7" -mindepth 1 -maxdepth 1 -type d | head -1)
           test -n "$root"
           cp -a "$root/." .
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          s=Path("app.js").read_text()
+          terms=["homeQuick","personalizeHome","Atalhos do acesso rápido","faithOpen","Minha Fé","function button","const button","fn is not a function"]
+          for term in terms:
+              print("\\n===== DIAGNOSTIC",term,"=====")
+              hits=[m.start() for m in re.finditer(re.escape(term),s)]
+              for pos in hits[:8]:
+                  print(s[max(0,pos-700):min(len(s),pos+1700)])
+          PY
           test -s bible-bpm.json
           python apply-reader-update.py
           node --check app.js
