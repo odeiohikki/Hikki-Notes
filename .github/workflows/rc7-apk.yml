@@ -4,6 +4,8 @@ on:
     branches: [codex/minha-fe-rc7-artifact]
     paths:
       - 'Hikki-Notes-Minha-Fe-RC7.zip'
+      - 'apply-reader-update.py'
+      - '.github/workflows/rc7-apk.yml'
 permissions:
   contents: read
 jobs:
@@ -20,6 +22,10 @@ jobs:
           test -n "$root"
           cp -a "$root/." .
           test -s bible-bpm.json
+          python apply-reader-update.py
+          node --check app.js
+          node --check sw.js
+          node tests/faith.test.mjs
           grep -q '"versionCode": 69\|"versionCode":69' native/android/app/build.gradle 2>/dev/null || true
       - uses: actions/setup-node@v4
         with:
@@ -106,7 +112,7 @@ jobs:
           expected_cert=6332944b395b6489d23f99d6b2c18a8b664994ab88c2c733be84274ae60c793a
           package=$("$tools_dir/aapt" dump badging "$apk" | awk '/^package:/ { print }')
           printf '%s\n' "$package"
-          [[ "$package" == "package: name='studio.hikki.notes' versionCode='69' "* ]]
+          [[ "$package" == "package: name='studio.hikki.notes' versionCode='70' "* ]]
           if "$tools_dir/aapt" dump badging "$apk" | grep '^application-debuggable'; then
             echo "::error::Candidate has debugging enabled."
             exit 1
@@ -121,7 +127,7 @@ jobs:
           sha256sum "$apk" | tee "$apk.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: Hikki-Notes-2.0.0-rc.7-APK
+          name: Hikki-Notes-2.0.0-rc.8-APK
           path: |
             native/android/app/build/outputs/apk/debug/app-debug.apk
             native/android/app/build/outputs/apk/debug/app-debug.apk.sha256
