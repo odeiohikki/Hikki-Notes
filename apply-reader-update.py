@@ -182,3 +182,10 @@ assert.ok(source.includes('if(needed>current+1)'),'Editor cresce sem reiniciar a
 """
 if anchor not in test: raise SystemExit("faith test anchor missing")
 test_path.write_text(test.replace(anchor,anchor+extra,1))
+test += """
+assert.ok(source.includes("const faithCard=button('',()=>faithOpen(),'faith-home-card')"),'Atalho Minha Fé usa callback válido');
+assert.ok(source.includes("quick.open=true;"),'Atalhos de acesso rápido visíveis por padrão');
+assert.ok(source.includes("button('‹ Início',()=>{dlg.close();go(0)},'faith-back')"),'Botão Início retorna à tela inicial');
+"""
+test_path.write_text(test)
+
